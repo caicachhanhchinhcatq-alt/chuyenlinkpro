@@ -285,6 +285,23 @@
       </div>
 
       <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-medium text-gray-300">Model ID (tùy chọn)</label>
+          <button type="button" id="convertModelBtn" title="Gõ tên kiểu 'Gemini 3.6 Flash' rồi bấm để tự đổi thành ID chuẩn"
+                  class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
+            <i class="fas fa-wand-magic-sparkles"></i> Chuyển tên → ID
+          </button>
+        </div>
+        <input id="modelId" type="text" placeholder="Để trống = tự động chọn model mới nhất. Ví dụ: gemini-3.6-flash"
+               class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
+        <p class="text-xs text-gray-400 mt-2">
+          Khi Google đổi tên model, chỉ cần dán tên model mới vào đây — không cần sửa code. App tự lưu lại cho lần sau.<br>
+          Cách viết ID chuẩn: viết thường, nối bằng dấu gạch ngang, không dấu cách. Ví dụ: "Gemini 3.6 Flash" → <code class="text-brand">gemini-3.6-flash</code>, "Gemini 2.5 Pro" → <code class="text-brand">gemini-2.5-pro</code>.
+          Hoặc gõ tên thường rồi bấm nút "Chuyển tên → ID" ở trên. Nếu không chắc, xem code mẫu tại <a href="https://aistudio.google.com" target="_blank" class="text-brand hover:underline">aistudio.google.com</a> để lấy ID chính xác.
+        </p>
+      </div>
+
+      <div class="mb-5">
         <label class="block text-sm font-medium text-gray-300 mb-2">Nội dung sản phẩm (kèm link)</label>
         <textarea id="aiContent" rows="4" placeholder="Nhập nội dung mô tả sản phẩm + link gốc..." 
                   class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner"></textarea>
@@ -298,6 +315,7 @@
           <option value="Instagram">Instagram</option>
           <option value="Threads">Threads</option>
         </select>
+
       </div>
 
       <button id="genBtn" class="w-full py-3.5 bg-brand text-black font-bold text-base rounded-xl hover:bg-brandHover hover:shadow-neon transition-all duration-300 disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2">
@@ -697,6 +715,138 @@
     });
   }
 
+  // Ô model ID tùy chỉnh: nhớ lại giá trị người dùng gõ, khỏi phải nhập lại mỗi lần.
+  const modelIdInput = document.getElementById('modelId');
+  try {
+    const savedModelId = localStorage.getItem('gemini_model_id');
+    if (savedModelId) modelIdInput.value = savedModelId;
+  } catch (e) { /* localStorage có thể bị chặn, bỏ qua */ }
+  modelIdInput.addEventListener('change', () => {
+    try { localStorage.setItem('gemini_model_id', modelIdInput.value.trim()); } catch (e) {}
+  });
+
+  // Chuyển tên hiển thị kiểu "Gemini 3.6 Flash" -> ID chuẩn "gemini-3.6-flash".
+  // Bỏ chữ "Gemini" thừa đầu chuỗi, viết thường toàn bộ, khoảng trắng -> gạch ngang.
+  function normalizeModelName(raw) {
+    return raw
+      .trim()
+      .replace(/^gemini\s+/i, '')
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9.\-]/g, '');
+  }
+
+  document.getElementById('convertModelBtn').addEventListener('click', () => {
+    const raw = modelIdInput.value.trim();
+    if (!raw) { showError('Hãy gõ tên model (ví dụ: Gemini 3.6 Flash) rồi bấm nút này.'); return; }
+    const normalized = 'gemini-' + normalizeModelName(raw);
+    modelIdInput.value = normalized;
+    try { localStorage.setItem('gemini_model_id', normalized); } catch (e) {}
+    showToast('Đã chuyển thành: ' + normalized);
+  });
+
+  // Danh sách model ưu tiên thử theo thứ tự. Alias "-latest" đứng đầu vì Google
+  // tự trỏ nó sang bản mới nhất còn hỗ trợ, ít bị lỗi "not found" nhất.
+  const GEMINI_MODEL_CANDIDATES = [
+    'gemini-3.6-flash',
+    'gemini-flash-latest',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-pro-latest',
+    'gemini-1.5-flash'
+  ];
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // Lỗi tạm thời, đáng để thử lại: model quá tải, quota phút bị chạm ngưỡng (429),
+  // lỗi server tạm thời (500/503). Khác với lỗi "not found" (model chết hẳn).
+  function isRetryableError(e) {
+    return e.status === 503 || e.status === 429 || e.status === 500 ||
+      /overloaded|high demand|unavailable|try again later/i.test(e.message);
+  }
+
+  function isModelDeadError(e) {
+    return e.status === 404 || /not found|not supported/i.test(e.message);
+  }
+
+  // Thử 1 model, nếu bị lỗi tạm thời (quá tải) thì tự retry vài lần có chờ tăng dần
+  // trước khi coi model này là "không dùng được lúc này" và nhường cho model khác.
+  async function tryGenerateContentWithRetry(apiKey, model, prompt, maxRetries = 2) {
+    let lastErr;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        return await tryGenerateContent(apiKey, model, prompt);
+      } catch (e) {
+        lastErr = e;
+        if (!isRetryableError(e) || attempt === maxRetries) throw e;
+        const waitMs = 800 * (attempt + 1); // 0.8s, 1.6s...
+        console.warn(`Model ${model} đang quá tải, thử lại sau ${waitMs}ms...`, e.message);
+        await sleep(waitMs);
+      }
+    }
+    throw lastErr;
+  }
+
+  async function tryGenerateContent(apiKey, model, prompt) {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      }
+    );
+    const data = await response.json();
+    if (data.error) {
+      const err = new Error(data.error.message || 'Lỗi API');
+      err.status = data.error.code || response.status;
+      throw err;
+    }
+    return data;
+  }
+
+  // Hỏi thẳng Google model nào đang khả dụng cho API key này, ưu tiên các model
+  // có "flash" trong tên (nhanh/rẻ), fallback cuối cùng khi mọi model cứng đều fail.
+  async function fetchAvailableModel(apiKey) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
+    );
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message || 'Không lấy được danh sách model');
+    const models = (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace('models/', ''));
+    if (!models.length) throw new Error('Không tìm thấy model nào hỗ trợ generateContent.');
+    return models.find(m => m.includes('flash')) || models[0];
+  }
+
+  async function callGeminiWithFallback(apiKey, prompt, customModel) {
+    const candidates = customModel
+      ? [customModel, ...GEMINI_MODEL_CANDIDATES.filter(m => m !== customModel)]
+      : GEMINI_MODEL_CANDIDATES;
+    let lastErr;
+    for (const model of candidates) {
+      try {
+        return await tryGenerateContentWithRetry(apiKey, model, prompt);
+      } catch (e) {
+        lastErr = e;
+        // Model chết hẳn (404) hoặc quá tải liên tục sau khi đã retry -> thử model tiếp theo.
+        // Lỗi khác (key sai, nội dung bị chặn, quota ngày đã hết...) -> dừng luôn, báo lỗi thật.
+        const shouldFallThrough = isModelDeadError(e) || isRetryableError(e);
+        if (!shouldFallThrough) throw e;
+        console.warn(`Model ${model} không dùng được, thử model tiếp theo...`, e.message);
+      }
+    }
+    // Toàn bộ model trong danh sách cứng đều fail -> hỏi Google model nào còn sống.
+    try {
+      const discoveredModel = await fetchAvailableModel(apiKey);
+      console.warn(`Dùng model tự phát hiện: ${discoveredModel}`);
+      return await tryGenerateContentWithRetry(apiKey, discoveredModel, prompt);
+    } catch (e2) {
+      throw lastErr || e2;
+    }
+  }
+
   genBtn.addEventListener('click', async () => {
     clearError();
     const apiKey = document.getElementById('apiKey').value.trim();
@@ -729,16 +879,8 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
 [{"style":"Hài hước - gần gũi","caption":"Dòng 1\\nDòng 2 #hashtag"},{"style":"Chuyên nghiệp - tin cậy","caption":"..."},{"style":"Kể chuyện - cảm xúc","caption":"..."}]`;
 
     try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        }
-      );
-      const data = await response.json();
-      if (data.error) throw new Error(data.error.message || 'Lỗi API');
+      const customModel = modelIdInput.value.trim();
+      const data = await callGeminiWithFallback(apiKey, prompt, customModel);
       const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
       let clean = text.replace(/```json|```/g, '').trim();
       let items;
@@ -751,7 +893,10 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
       renderResults(items);
       showToast("Tạo caption thành công!");
     } catch (e) {
-      showError('Có lỗi khi tạo caption: ' + e.message);
+      const friendly = isRetryableError(e)
+        ? 'Toàn bộ model Gemini đang quá tải, vui lòng thử lại sau ít phút.'
+        : e.message;
+      showError('Có lỗi khi tạo caption: ' + friendly);
       console.error(e);
     } finally {
       genBtn.disabled = false;

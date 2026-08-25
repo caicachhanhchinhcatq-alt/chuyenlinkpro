@@ -160,6 +160,13 @@
   <span id="toastMsg" class="font-medium">Thành công!</span>
 </div>
 
+<!-- Bảng chờ nhỏ (loading badge) khi đang xử lý tác vụ nhanh: copy, dán, lọc link, thay thế -->
+<div id="loadingBadge" class="fixed inset-0 z-[9998] hidden items-center justify-center pointer-events-none">
+  <div class="bg-slate-900/90 border-2 border-brand rounded-2xl shadow-neon w-16 h-16 flex items-center justify-center animate-pulse">
+    <span class="text-brand font-extrabold text-2xl" style="text-shadow:0 0 10px rgba(0,230,118,0.8);">S</span>
+  </div>
+</div>
+
 <!-- Modal Hướng Dẫn Cài Đặt Ra Màn Hình iOS -->
 <div id="iosModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-4 hidden transition-opacity duration-300">
   <div class="glass-panel max-w-md w-full rounded-2xl p-6 relative border border-brand/40 shadow-[0_0_30px_rgba(0,230,118,0.2)]">
@@ -302,7 +309,12 @@
       </div>
 
       <div class="mb-5">
-        <label class="block text-sm font-medium text-gray-300 mb-2">Nội dung sản phẩm (kèm link)</label>
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-medium text-gray-300">Nội dung sản phẩm (kèm link)</label>
+          <button onclick="pasteFromClipboard('aiContent')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+            <i class="fas fa-paste"></i> Dán
+          </button>
+        </div>
         <textarea id="aiContent" rows="4" placeholder="Nhập nội dung mô tả sản phẩm + link gốc..." 
                   class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner"></textarea>
       </div>
@@ -559,6 +571,32 @@
   swipeArea.addEventListener('touchstart', e => { touchstartX = e.changedTouches[0].screenX; }, { passive: true });
   swipeArea.addEventListener('touchend', e => { touchendX = e.changedTouches[0].screenX; handleGesture(); }, { passive: true });
 
+  // --- BẢNG CHỜ NHỎ (hình chữ S neon) cho các tác vụ nhanh: copy, dán, lọc, thay thế ---
+  const loadingBadgeEl = document.getElementById('loadingBadge');
+  let loadingBadgeToken = 0;
+
+  function showLoadingBadge() {
+    loadingBadgeEl.classList.remove('hidden');
+    loadingBadgeEl.classList.add('flex');
+  }
+  function hideLoadingBadge() {
+    loadingBadgeEl.classList.add('hidden');
+    loadingBadgeEl.classList.remove('flex');
+  }
+  // Chạy 1 tác vụ (đồng bộ hoặc bất đồng bộ) kèm bảng chờ nhỏ. Giữ tối thiểu ~350ms
+  // để mắt kịp thấy, kể cả khi tác vụ chạy quá nhanh (như lọc link, thay thế).
+  async function withLoadingBadge(taskFn) {
+    const myToken = ++loadingBadgeToken;
+    showLoadingBadge();
+    const minWait = new Promise(r => setTimeout(r, 350));
+    try {
+      const [result] = await Promise.all([Promise.resolve().then(taskFn), minWait]);
+      return result;
+    } finally {
+      if (myToken === loadingBadgeToken) hideLoadingBadge();
+    }
+  }
+
   // --- LOGIC TIỆN ÍCH CHUNG ---
   function clearText(elementId) { document.getElementById(elementId).value = ''; }
 
@@ -574,100 +612,108 @@
   }
 
   async function copyToClipboard(elementId) {
-    const text = document.getElementById(elementId).value;
-    if (!text) {
-      showToast("Không có nội dung để copy!", true);
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast("Đã copy thành công!");
-    } catch (err) {
-      const textArea = document.createElement("textarea");
-      textArea.value = text;
-      document.body.appendChild(textArea);
-      textArea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textArea);
-      showToast("Đã copy thành công!");
-    }
+    await withLoadingBadge(async () => {
+      const text = document.getElementById(elementId).value;
+      if (!text) {
+        showToast("Không có nội dung để copy!", true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Đã copy thành công!");
+      } catch (err) {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+        showToast("Đã copy thành công!");
+      }
+    });
   }
 
   async function pasteFromClipboard(elementId) {
-    try {
-      const text = await navigator.clipboard.readText();
-      document.getElementById(elementId).value = text;
-    } catch (err) {
-      showToast("Trình duyệt chặn dán tự động, vui lòng dùng Ctrl+V", true);
-    }
+    await withLoadingBadge(async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        document.getElementById(elementId).value = text;
+      } catch (err) {
+        showToast("Trình duyệt chặn dán tự động, vui lòng dùng Ctrl+V", true);
+      }
+    });
   }
 
   // --- STREAMING_CHUNK:Logic Cốt lõi - Xử lý Link Shopee ---
   let globalExtractedLinks = []; 
 
-  function extractLinks() {
-    const originalText = document.getElementById('originalText').value;
-    if (!originalText.trim()) {
-      showToast("Vui lòng nhập văn bản gốc trước!", true);
-      return;
-    }
+  async function extractLinks() {
+    await withLoadingBadge(() => {
+      const originalText = document.getElementById('originalText').value;
+      if (!originalText.trim()) {
+        showToast("Vui lòng nhập văn bản gốc trước!", true);
+        return;
+      }
 
-    const shopeeRegex = /https?:\/\/(?:s\.shopee\.vn|shope\.ee|shopee\.vn)[^\s"'<>,)]+/g;
-    const matches = originalText.match(shopeeRegex);
+      const shopeeRegex = /https?:\/\/(?:s\.shopee\.vn|shope\.ee|shopee\.vn)[^\s"'<>,)]+/g;
+      const matches = originalText.match(shopeeRegex);
 
-    if (matches && matches.length > 0) {
-      globalExtractedLinks = matches;
-      document.getElementById('filteredLinks').value = matches.join('\n');
-      
-      const linkCountEl = document.getElementById('linkCount');
-      linkCountEl.textContent = `${matches.length} link`;
-      linkCountEl.classList.remove('hidden');
-      
-      const successMsg = document.getElementById('replaceSuccessMsg');
-      if(successMsg) successMsg.classList.add('hidden');
-      document.getElementById('finalResult').value = '';
-      
-      showToast(`Đã tìm thấy ${matches.length} link Shopee!`);
-    } else {
-      globalExtractedLinks = [];
-      document.getElementById('filteredLinks').value = '';
-      document.getElementById('linkCount').classList.add('hidden');
-      showToast("Không tìm thấy link Shopee hợp lệ nào!", true);
-    }
+      if (matches && matches.length > 0) {
+        globalExtractedLinks = matches;
+        document.getElementById('filteredLinks').value = matches.join('\n');
+
+        const linkCountEl = document.getElementById('linkCount');
+        linkCountEl.textContent = `${matches.length} link`;
+        linkCountEl.classList.remove('hidden');
+
+        const successMsg = document.getElementById('replaceSuccessMsg');
+        if(successMsg) successMsg.classList.add('hidden');
+        document.getElementById('finalResult').value = '';
+
+        showToast(`Đã tìm thấy ${matches.length} link Shopee!`);
+      } else {
+        globalExtractedLinks = [];
+        document.getElementById('filteredLinks').value = '';
+        document.getElementById('linkCount').classList.add('hidden');
+        showToast("Không tìm thấy link Shopee hợp lệ nào!", true);
+      }
+    });
   }
 
-  function replaceLinks() {
-    let resultText = document.getElementById('originalText').value;
-    const newLinksRaw = document.getElementById('newLinks').value.trim();
-    const convertShopeee = document.getElementById('convertShopeee').checked;
-    
-    if (!resultText) { showToast("Chưa có văn bản gốc!", true); return; }
-    if (globalExtractedLinks.length === 0) { showToast("Cần 'Lọc Link Gốc' trước khi chạy thay thế!", true); return; }
-    if (!newLinksRaw) { showToast("Vui lòng dán danh sách Link Affiliate mới!", true); return; }
+  async function replaceLinks() {
+    await withLoadingBadge(() => {
+      let resultText = document.getElementById('originalText').value;
+      const newLinksRaw = document.getElementById('newLinks').value.trim();
+      const convertShopeee = document.getElementById('convertShopeee').checked;
 
-    const newLinks = newLinksRaw.split('\n').map(l => l.trim()).filter(l => l !== '');
+      if (!resultText) { showToast("Chưa có văn bản gốc!", true); return; }
+      if (globalExtractedLinks.length === 0) { showToast("Cần 'Lọc Link Gốc' trước khi chạy thay thế!", true); return; }
+      if (!newLinksRaw) { showToast("Vui lòng dán danh sách Link Affiliate mới!", true); return; }
 
-    if (newLinks.length !== globalExtractedLinks.length) {
-      showToast(`Cảnh báo: Bạn dán ${newLinks.length} link mới, nhưng có ${globalExtractedLinks.length} link cũ. Có thể bị sai lệch!`, true);
-    }
+      const newLinks = newLinksRaw.split('\n').map(l => l.trim()).filter(l => l !== '');
 
-    let replaceCount = 0;
-    for (let i = 0; i < globalExtractedLinks.length; i++) {
-      if (newLinks[i]) {
-        let replacement = newLinks[i];
-        if (convertShopeee) {
-          replacement = replacement.replace(/s\.shopee\.vn/g, 'shope.ee');
-        }
-        resultText = resultText.replace(globalExtractedLinks[i], replacement);
-        replaceCount++;
+      if (newLinks.length !== globalExtractedLinks.length) {
+        showToast(`Cảnh báo: Bạn dán ${newLinks.length} link mới, nhưng có ${globalExtractedLinks.length} link cũ. Có thể bị sai lệch!`, true);
       }
-    }
 
-    document.getElementById('finalResult').value = resultText;
-    document.getElementById('replaceSuccessCount').textContent = `${replaceCount}/${globalExtractedLinks.length}`;
-    document.getElementById('replaceSuccessMsg').classList.remove('hidden');
-    
-    showToast(`Perfect! Đã thay thế xong ${replaceCount} link.`);
+      let replaceCount = 0;
+      for (let i = 0; i < globalExtractedLinks.length; i++) {
+        if (newLinks[i]) {
+          let replacement = newLinks[i];
+          if (convertShopeee) {
+            replacement = replacement.replace(/s\.shopee\.vn/g, 'shope.ee');
+          }
+          resultText = resultText.replace(globalExtractedLinks[i], replacement);
+          replaceCount++;
+        }
+      }
+
+      document.getElementById('finalResult').value = resultText;
+      document.getElementById('replaceSuccessCount').textContent = `${replaceCount}/${globalExtractedLinks.length}`;
+      document.getElementById('replaceSuccessMsg').classList.remove('hidden');
+
+      showToast(`Perfect! Đã thay thế xong ${replaceCount} link.`);
+    });
   }
 
   // --- STREAMING_CHUNK:Logic Cốt lõi - Gọi AI API Gemini ---

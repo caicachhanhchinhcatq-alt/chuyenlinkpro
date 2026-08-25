@@ -161,7 +161,7 @@
 </div>
 
 <!-- Bảng chờ nhỏ (loading badge) khi đang xử lý tác vụ nhanh: copy, dán, lọc link, thay thế -->
-<div id="loadingBadge" class="fixed inset-0 z-[9998] hidden items-center justify-center pointer-events-none">
+<div id="loadingBadge" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-black/50 backdrop-blur-sm transition-opacity duration-200">
   <div class="bg-slate-900/90 border-2 border-brand rounded-2xl shadow-neon w-16 h-16 flex items-center justify-center animate-pulse">
     <span class="text-brand font-extrabold text-2xl" style="text-shadow:0 0 10px rgba(0,230,118,0.8);">S</span>
   </div>
@@ -282,9 +282,14 @@
       <div class="mb-5">
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm font-medium text-gray-300">Gemini API key</label>
-          <button onclick="showApiGuideModal()" class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
-            <i class="fas fa-info-circle"></i> Hướng dẫn lấy Key
-          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="pasteFromClipboard('apiKey')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+              <i class="fas fa-paste"></i> Dán
+            </button>
+            <button onclick="showApiGuideModal()" class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
+              <i class="fas fa-info-circle"></i> Hướng dẫn lấy Key
+            </button>
+          </div>
         </div>
         <input id="apiKey" type="password" placeholder="Dán API key lấy từ aistudio.google.com" 
                class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
@@ -294,10 +299,15 @@
       <div class="mb-5">
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm font-medium text-gray-300">Model ID (tùy chọn)</label>
-          <button type="button" id="convertModelBtn" title="Gõ tên kiểu 'Gemini 3.6 Flash' rồi bấm để tự đổi thành ID chuẩn"
-                  class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
-            <i class="fas fa-wand-magic-sparkles"></i> Chuyển tên → ID
-          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="pasteFromClipboard('modelId')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+              <i class="fas fa-paste"></i> Dán
+            </button>
+            <button type="button" id="convertModelBtn" title="Gõ tên kiểu 'Gemini 3.6 Flash' rồi bấm để tự đổi thành ID chuẩn"
+                    class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
+              <i class="fas fa-wand-magic-sparkles"></i> Chuyển tên → ID
+            </button>
+          </div>
         </div>
         <input id="modelId" type="text" placeholder="Để trống = tự động chọn model mới nhất. Ví dụ: gemini-3.6-flash"
                class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
@@ -638,6 +648,9 @@
       try {
         const text = await navigator.clipboard.readText();
         document.getElementById(elementId).value = text;
+        if (elementId === 'modelId') {
+          try { localStorage.setItem('gemini_model_id', text.trim()); } catch (e) {}
+        }
       } catch (err) {
         showToast("Trình duyệt chặn dán tự động, vui lòng dùng Ctrl+V", true);
       }

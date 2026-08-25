@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Công cụ Affiliate Pro - Neon Edition</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand: '#00e676', // Xanh lá neon phù hợp với background
+          brandHover: '#00c853',
+          brandDim: 'rgba(0, 230, 118, 0.1)',
+          bgBase: '#0a0f16',
+          panel: 'rgba(15, 23, 42, 0.65)', // Màu nền các khối (Glassmorphism)
+          textMain: '#f8fafc',
+          textMuted: '#94a3b8',
+        },
+        boxShadow: {
+          'neon': '0 0 10px rgba(0, 230, 118, 0.3), 0 0 20px rgba(0, 230, 118, 0.1)',
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body { 
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; 
+    background-color: #050505;
+    color: #f8fafc;
+  }
+  
+  /* Ảnh nền cố định */
+  .bg-image {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url('—Pngtree—a digital landscape with glowing_16048835.jpg');
+    background-size: cover;
+    background-position: center;
+    z-index: -2;
+  }
+
+  /* Lớp phủ làm mờ nhẹ ảnh nền */
+  .bg-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(5, 10, 15, 0.4); /* Làm tối nền để nổi bật app */
+    z-index: -1;
+  }
+
+  /* Khung Glassmorphism */
+  .glass-panel {
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  textarea, input, select { 
+    resize: vertical; 
+    background: rgba(30, 41, 59, 0.7) !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+  }
+  textarea::placeholder, input::placeholder { color: #64748b !important; }
+  
+  /* Tùy chỉnh thanh cuộn cho Dark Mode */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 230, 118, 0.5); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0, 230, 118, 0.8); }
+  
+  /* Bottom Navigation Styles cho Dark Mode */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    z-index: 40;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 0;
+    color: #64748b;
+    transition: all 0.3s;
+    cursor: pointer;
+    border-top: 3px solid transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .nav-item.active {
+    color: #00e676;
+    border-top-color: #00e676;
+    background-color: rgba(0, 230, 118, 0.05);
+    text-shadow: 0 0 10px rgba(0,230,118,0.5);
+  }
+  .nav-item i { font-size: 1.25rem; margin-bottom: 4px; }
+  .nav-item span { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+  
+  /* Toast Notification */
+  #toast {
+    position: fixed; top: 20px; right: 20px; transform: translateY(-150%);
+    opacity: 0; transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 9999;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body class="min-h-screen pb-24 text-textMain selection:bg-brand selection:text-black">
+
+<!-- Background Elements -->
+<div class="bg-image"></div>
+<div class="bg-overlay"></div>
+
+<!-- Notification Toast -->
+<div id="toast" class="bg-slate-800 border border-brand text-brand px-5 py-3 rounded-lg shadow-neon flex items-center gap-3">
+  <i class="fas fa-check-circle text-lg"></i>
+  <span id="toastMsg" class="font-medium">Thành công!</span>
+</div>
+
+<div id="main-swipe-area" class="max-w-5xl mx-auto p-4 md:p-6 min-h-[85vh]">
+  
+  <!-- Header Logo thu gọn -->
+  <div class="glass-panel flex flex-col items-center justify-center mb-6 p-5 rounded-2xl relative">
+    <div class="flex items-center gap-3 mb-2">
+      <i class="fas fa-link text-brand text-3xl drop-shadow-[0_0_8px_rgba(0,230,118,0.8)]"></i>
+      <h1 class="text-2xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-brand to-teal-300">
+        Affiliate Pro
+      </h1>
+    </div>
+    <div class="text-center text-xs text-textMuted mt-1">
+      <p class="font-medium text-gray-300">Tác giả: Nguyễn Việt Khánh - Tuyên Quang | Version 2.0 (Neon)</p>
+      <p class="text-gray-400 mt-1">
+        Hỗ trợ: <a href="tel:0328833388" class="text-brand hover:text-white transition-colors">0328.833.388 (Zalo)</a> - 
+        <a href="mailto:caicachhanhchinhcatq@gmail.com" class="text-brand hover:text-white transition-colors">caicachhanhchinhcatq@gmail.com</a>
+      </p>
+    </div>
+  </div>
+
+  <div id="tab-caption" class="block space-y-6 animate-fade-in">
+    <div class="glass-panel p-5 md:p-6 rounded-2xl">
+      <h2 class="text-lg font-bold mb-1 text-white flex items-center gap-2">
+        <i class="fas fa-robot text-brand"></i> Tạo caption tiếp thị liên kết
+      </h2>
+      <p class="text-sm text-textMuted mb-6">Nhập nội dung sản phẩm và link, AI sẽ tạo caption hợp xu hướng kèm hashtag.</p>
+
+      <div class="mb-5">
+        <label class="block text-sm font-medium text-gray-300 mb-2">Gemini API key</label>
+        <input id="apiKey" type="password" placeholder="Dán API key lấy từ aistudio.google.com" 
+               class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
+        <p class="text-xs text-gray-400 mt-2">Lấy API key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" class="text-brand hover:underline">aistudio.google.com</a></p>
+      </div>
+
+      <div class="mb-5">
+        <label class="block text-sm font-medium text-gray-300 mb-2">Nội dung sản phẩm (kèm link)</label>
+        <textarea id="aiContent" rows="4" placeholder="Nhập nội dung mô tả sản phẩm + link gốc..." 
+                  class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner"></textarea>
+      </div>
+
+      <div class="mb-6">
+        <label class="block text-sm font-medium text-gray-300 mb-2">Nền tảng mạng xã hội</label>
+        <select id="platform" class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner appearance-none">
+          <option value="Facebook">Facebook</option>
+          <option value="TikTok">TikTok</option>
+          <option value="Instagram">Instagram</option>
+          <option value="Threads">Threads</option>
+        </select>
+      </div>
+
+      <button id="genBtn" class="w-full py-3.5 bg-brand text-black font-bold text-base rounded-xl hover:bg-brandHover hover:shadow-neon transition-all duration-300 disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2">
+        <i class="fas fa-magic"></i> Bắt đầu Tạo Caption
+      </button>
+      <p id="err" class="text-red-400 text-sm mt-3 hidden bg-red-900/30 p-3 rounded-lg border border-red-500/30"></p>
+    </div>
+
+    <div id="results" class="flex flex-col gap-5"></div>
+  </div>
+
+  <div id="tab-link" class="hidden space-y-5">
+    
+    <!-- Box 1: Văn bản gốc -->
+    <div class="glass-panel p-5 rounded-2xl">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-sm font-bold text-brand uppercase tracking-wide"><i class="fas fa-file-alt mr-2"></i>Văn bản gốc</h3>
+        <button onclick="pasteFromClipboard('originalText')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+          <i class="fas fa-paste"></i> Dán
+        </button>
+      </div>
+      <textarea id="originalText" rows="6" placeholder="Dán caption chứa nhiều link gốc Shopee vào đây..." 
+                class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm mb-4 shadow-inner"></textarea>
+      
+      <div class="flex gap-3">
+        <button onclick="extractLinks()" class="flex-1 py-3 bg-slate-700 text-white border border-slate-500 font-semibold rounded-xl hover:bg-slate-600 hover:border-brand transition-all">
+          <i class="fas fa-filter mr-1 text-brand"></i> Lọc Link Gốc
+        </button>
+        <button onclick="clearText('originalText')" class="px-5 py-3 border border-red-500/30 text-red-400 font-semibold rounded-xl hover:bg-red-500/10 transition-colors">
+          <i class="fas fa-trash-alt"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Box 2 & 3: Khu vực Link -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      
+      <!-- Box 2: Link đã lọc -->
+      <div class="glass-panel p-5 rounded-2xl flex flex-col">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-sm font-bold text-brand uppercase tracking-wide"><i class="fas fa-link mr-2"></i>Link đã lọc</h3>
+          <span id="linkCount" class="text-xs bg-brand/20 text-brand border border-brand/30 px-2 py-1 rounded-md font-bold hidden shadow-neon">0 link</span>
+        </div>
+        <textarea id="filteredLinks" rows="5" readonly placeholder="Các link Shopee sẽ xuất hiện ở đây..." 
+                  class="w-full p-3 rounded-xl focus:outline-none text-sm flex-1 mb-4 shadow-inner bg-black/30 cursor-not-allowed"></textarea>
+        <div class="flex gap-3 mt-auto">
+          <button onclick="copyToClipboard('filteredLinks')" class="flex-1 py-2.5 border border-brand/50 text-brand font-semibold rounded-xl hover:bg-brand/10 transition-all text-sm">
+            <i class="far fa-copy mr-1"></i> Copy Link
+          </button>
+          <button onclick="clearText('filteredLinks'); document.getElementById('linkCount').classList.add('hidden');" class="px-4 py-2.5 border border-red-500/30 text-red-400 font-semibold rounded-xl hover:bg-red-500/10 transition-colors text-sm">
+            Xoá
+          </button>
+        </div>
+      </div>
+
+      <!-- Box 3: Link mới -->
+      <div class="glass-panel p-5 rounded-2xl flex flex-col relative overflow-hidden">
+        <!-- Ánh sáng hắt viền -->
+        <div class="absolute inset-0 bg-gradient-to-br from-brand/10 to-transparent pointer-events-none"></div>
+        <div class="flex justify-between items-center mb-3 relative z-10">
+          <h3 class="text-sm font-bold text-white uppercase tracking-wide"><i class="fas fa-external-link-alt mr-2 text-brand"></i>Link Aff Mới</h3>
+          <button onclick="pasteFromClipboard('newLinks')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+            <i class="fas fa-paste"></i> Dán
+          </button>
+        </div>
+        <textarea id="newLinks" rows="5" placeholder="Dán danh sách link aff mới vào đây (Mỗi link 1 dòng)..." 
+                  class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm flex-1 mb-4 shadow-inner relative z-10"></textarea>
+        <div class="flex gap-3 mt-auto relative z-10">
+          <button onclick="replaceLinks()" class="flex-1 py-2.5 bg-brand text-black font-bold rounded-xl hover:bg-brandHover hover:shadow-neon transition-all text-sm">
+            <i class="fas fa-sync-alt mr-1"></i> Chạy Thay Thế
+          </button>
+          <button onclick="clearText('newLinks')" class="px-4 py-2.5 border border-gray-600 text-gray-400 font-semibold rounded-xl hover:bg-gray-800 transition-colors text-sm">
+            Xoá
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Box 4: Kết quả cuối cùng -->
+    <div class="glass-panel p-5 rounded-2xl border-l-4 border-l-brand relative overflow-hidden">
+      <div class="absolute -right-10 -top-10 w-32 h-32 bg-brand/20 blur-3xl rounded-full"></div>
+      
+      <h3 class="text-sm font-bold text-brand uppercase tracking-wide mb-3 relative z-10"><i class="fas fa-check-circle mr-2"></i>Kết quả hoàn chỉnh</h3>
+      <textarea id="finalResult" rows="6" readonly placeholder="Nội dung sau khi thay link sẽ hiện ở đây..." 
+                class="w-full p-3 rounded-xl focus:outline-none text-sm mb-4 shadow-inner bg-black/40 border border-brand/20 text-brand relative z-10"></textarea>
+      
+      <div id="replaceSuccessMsg" class="bg-brand/10 border border-brand/30 text-brand px-4 py-2 rounded-lg text-sm font-medium mb-4 hidden relative z-10">
+        <i class="fas fa-check-square mr-2"></i> Đã thay thành công <span id="replaceSuccessCount" class="font-bold text-white">0</span> link.
+      </div>
+
+      <label class="flex items-center gap-3 text-sm text-gray-300 mb-5 cursor-pointer select-none relative z-10 bg-slate-800/50 p-3 rounded-xl border border-white/5">
+        <input type="checkbox" id="convertShopeee" class="w-5 h-5 text-brand bg-slate-900 border-gray-600 rounded focus:ring-brand focus:ring-offset-slate-900">
+        <span>Tự động chuyển thành <strong>shope.ee</strong> <span class="text-xs text-gray-500 block md:inline mt-1 md:mt-0">(Tránh Facebook ẩn mô tả bài viết)</span></span>
+      </label>
+      
+      <div class="flex gap-3 relative z-10">
+        <button onclick="copyToClipboard('finalResult')" class="flex-[2] py-3.5 bg-brand text-black font-bold text-base rounded-xl hover:bg-brandHover hover:shadow-neon transition-all">
+          <i class="far fa-copy mr-2"></i> Copy Kết Quả
+        </button>
+        <button onclick="resetAll()" class="flex-1 py-3.5 border border-gray-600 text-gray-300 font-semibold rounded-xl hover:bg-gray-800 transition-colors">
+          Reset All
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Khu vực Ủng hộ tác giả (Cố định ở cuối app) -->
+  <div class="glass-panel mt-10 p-6 rounded-2xl flex flex-col items-center justify-center text-center border-t-2 border-t-brand/30">
+    <h3 class="text-lg font-bold text-brand mb-3 uppercase tracking-wider flex items-center justify-center gap-2">
+      <i class="fas fa-mug-hot"></i> Ủng hộ tác giả
+    </h3>
+    <p class="text-sm text-gray-300 mb-5 max-w-md">
+      Nếu công cụ giúp ích cho bạn, hãy mời tác giả một ly cà phê để có thêm động lực phát triển nhé!
+    </p>
+    <div class="w-full max-w-[280px] sm:max-w-xs mx-auto overflow-hidden rounded-xl border border-white/10 shadow-[0_0_20px_rgba(0,230,118,0.2)] bg-white p-2">
+      <img src="12345.png" alt="QR Code Chuyển Tiền" class="w-full h-auto block select-none rounded-lg">
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom-nav">
+  <button onclick="switchTab('tab-caption')" id="nav-tab-caption" class="nav-item active">
+    <i class="fas fa-pen-nib"></i>
+    <span>Tạo Caption</span>
+  </button>
+  <button onclick="switchTab('tab-link')" id="nav-tab-link" class="nav-item">
+    <i class="fas fa-exchange-alt"></i>
+    <span>Chuyển Link</span>
+  </button>
+</div>
+
+<script>
+  // --- HIỆU ỨNG & HIỂN THỊ THÔNG BÁO ---
+  function showToast(msg, isError = false) {
+    const toast = document.getElementById('toast');
+    const toastMsg = document.getElementById('toastMsg');
+    
+    // Đặt lại style dựa trên loại thông báo
+    if (isError) {
+      toast.className = 'fixed top-5 right-5 transform -translate-y-[150%] opacity-0 bg-slate-800 border-2 border-red-500 text-red-400 px-5 py-3 rounded-xl shadow-[0_0_15px_rgba(239,68,68,0.3)] flex items-center gap-3 transition-all duration-400 z-[9999]';
+      toast.innerHTML = `<i class="fas fa-exclamation-triangle text-xl"></i> <span id="toastMsg" class="font-medium">${msg}</span>`;
+    } else {
+      toast.className = 'fixed top-5 right-5 transform -translate-y-[150%] opacity-0 bg-slate-800 border-2 border-brand text-brand px-5 py-3 rounded-xl shadow-neon flex items-center gap-3 transition-all duration-400 z-[9999]';
+      toast.innerHTML = `<i class="fas fa-check-circle text-xl"></i> <span id="toastMsg" class="font-medium">${msg}</span>`;
+    }
+    
+    // Trigger animation
+    setTimeout(() => {
+      toast.classList.remove('-translate-y-[150%]', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+    }, 10);
+
+    // Auto hide
+    setTimeout(() => {
+      toast.classList.add('-translate-y-[150%]', 'opacity-0');
+      toast.classList.remove('translate-y-0', 'opacity-100');
+    }, 3000);
+  }
+
+  // --- LOGIC CHUYỂN TAB TỪ BOTTOM NAV ---
+  function switchTab(tabId) {
+    document.getElementById('tab-caption').classList.add('hidden');
+    document.getElementById('tab-link').classList.add('hidden');
+    
+    document.getElementById('nav-tab-caption').className = 'nav-item';
+    document.getElementById('nav-tab-link').className = 'nav-item';
+    
+    const targetTab = document.getElementById(tabId);
+    targetTab.classList.remove('hidden');
+    
+    // Thêm animation fade in cho mượt
+    targetTab.style.opacity = '0';
+    setTimeout(() => {
+        targetTab.style.transition = 'opacity 0.3s ease';
+        targetTab.style.opacity = '1';
+    }, 10);
+
+    document.getElementById('nav-' + tabId).className = 'nav-item active';
+  }
+
+  // --- LOGIC VUỐT (SWIPE) CHUYỂN TAB TRÊN MOBILE ---
+  let touchstartX = 0;
+  let touchendX = 0;
+  const swipeArea = document.getElementById('main-swipe-area');
+
+  function handleGesture() {
+    const swipeDistance = touchendX - touchstartX;
+    const threshold = 80; 
+
+    if (swipeDistance < -threshold) { // Vuốt trái
+      if (!document.getElementById('tab-caption').classList.contains('hidden')) switchTab('tab-link');
+    }
+    if (swipeDistance > threshold) { // Vuốt phải
+      if (!document.getElementById('tab-link').classList.contains('hidden')) switchTab('tab-caption');
+    }
+  }
+
+  swipeArea.addEventListener('touchstart', e => { touchstartX = e.changedTouches[0].screenX; }, { passive: true });
+  swipeArea.addEventListener('touchend', e => { touchendX = e.changedTouches[0].screenX; handleGesture(); }, { passive: true });
+
+  // --- LOGIC TIỆN ÍCH CHUNG ---
+  function clearText(elementId) { document.getElementById(elementId).value = ''; }
+
+  function resetAll() {
+    clearText('originalText');
+    clearText('filteredLinks');
+    clearText('newLinks');
+    clearText('finalResult');
+    document.getElementById('linkCount').classList.add('hidden');
+    document.getElementById('replaceSuccessMsg').classList.add('hidden');
+    document.getElementById('convertShopeee').checked = false;
+    showToast("Đã làm sạch toàn bộ dữ liệu!");
+  }
+
+  async function copyToClipboard(elementId) {
+    const text = document.getElementById(elementId).value;
+    if (!text) {
+      showToast("Không có nội dung để copy!", true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Đã copy thành công!");
+    } catch (err) {
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textArea);
+      showToast("Đã copy thành công!");
+    }
+  }
+
+  async function pasteFromClipboard(elementId) {
+    try {
+      const text = await navigator.clipboard.readText();
+      document.getElementById(elementId).value = text;
+    } catch (err) {
+      showToast("Trình duyệt chặn dán tự động, vui lòng dùng Ctrl+V", true);
+    }
+  }
+
+  // --- STREAMING_CHUNK:Logic Cốt lõi - Xử lý Link Shopee ---
+  let globalExtractedLinks = []; 
+
+  function extractLinks() {
+    const originalText = document.getElementById('originalText').value;
+    if (!originalText.trim()) {
+      showToast("Vui lòng nhập văn bản gốc trước!", true);
+      return;
+    }
+
+    const shopeeRegex = /https?:\/\/(?:s\.shopee\.vn|shope\.ee|shopee\.vn)[^\s"'<>,)]+/g;
+    const matches = originalText.match(shopeeRegex);
+
+    if (matches && matches.length > 0) {
+      globalExtractedLinks = matches;
+      document.getElementById('filteredLinks').value = matches.join('\n');
+      
+      const linkCountEl = document.getElementById('linkCount');
+      linkCountEl.textContent = `${matches.length} link`;
+      linkCountEl.classList.remove('hidden');
+      
+      const successMsg = document.getElementById('replaceSuccessMsg');
+      if(successMsg) successMsg.classList.add('hidden');
+      document.getElementById('finalResult').value = '';
+      
+      showToast(`Đã tìm thấy ${matches.length} link Shopee!`);
+    } else {
+      globalExtractedLinks = [];
+      document.getElementById('filteredLinks').value = '';
+      document.getElementById('linkCount').classList.add('hidden');
+      showToast("Không tìm thấy link Shopee hợp lệ nào!", true);
+    }
+  }
+
+  function replaceLinks() {
+    let resultText = document.getElementById('originalText').value;
+    const newLinksRaw = document.getElementById('newLinks').value.trim();
+    const convertShopeee = document.getElementById('convertShopeee').checked;
+    
+    if (!resultText) { showToast("Chưa có văn bản gốc!", true); return; }
+    if (globalExtractedLinks.length === 0) { showToast("Cần 'Lọc Link Gốc' trước khi chạy thay thế!", true); return; }
+    if (!newLinksRaw) { showToast("Vui lòng dán danh sách Link Affiliate mới!", true); return; }
+
+    const newLinks = newLinksRaw.split('\n').map(l => l.trim()).filter(l => l !== '');
+
+    if (newLinks.length !== globalExtractedLinks.length) {
+      showToast(`Cảnh báo: Bạn dán ${newLinks.length} link mới, nhưng có ${globalExtractedLinks.length} link cũ. Có thể bị sai lệch!`, true);
+    }
+
+    let replaceCount = 0;
+    for (let i = 0; i < globalExtractedLinks.length; i++) {
+      if (newLinks[i]) {
+        let replacement = newLinks[i];
+        if (convertShopeee) {
+          replacement = replacement.replace(/s\.shopee\.vn/g, 'shope.ee');
+        }
+        resultText = resultText.replace(globalExtractedLinks[i], replacement);
+        replaceCount++;
+      }
+    }
+
+    document.getElementById('finalResult').value = resultText;
+    document.getElementById('replaceSuccessCount').textContent = `${replaceCount}/${globalExtractedLinks.length}`;
+    document.getElementById('replaceSuccessMsg').classList.remove('hidden');
+    
+    showToast(`Perfect! Đã thay thế xong ${replaceCount} link.`);
+  }
+
+  // --- STREAMING_CHUNK:Logic Cốt lõi - Gọi AI API Gemini ---
+  const genBtn = document.getElementById('genBtn');
+  const resultsEl = document.getElementById('results');
+  const errEl = document.getElementById('err');
+
+  function showError(msg){
+    errEl.textContent = msg;
+    errEl.classList.remove('hidden');
+  }
+  function clearError(){ errEl.classList.add('hidden'); }
+
+  function renderResults(items){
+    resultsEl.innerHTML = '';
+    items.forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'glass-panel rounded-2xl p-5 relative overflow-hidden group';
+      
+      const label = document.createElement('div');
+      label.className = 'text-xs text-black bg-brand inline-block px-3 py-1 rounded-md mb-4 font-bold uppercase tracking-wider shadow-[0_0_10px_rgba(0,230,118,0.4)]';
+      label.textContent = item.style;
+      
+      const body = document.createElement('div');
+      body.className = 'text-sm whitespace-pre-wrap leading-relaxed mb-5 text-gray-200';
+      body.textContent = item.caption;
+      
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'w-full px-4 py-2 text-sm font-semibold border border-white/20 rounded-xl bg-white/5 hover:bg-brand/20 hover:text-brand hover:border-brand/50 transition-all flex items-center justify-center gap-2';
+      copyBtn.innerHTML = '<i class="far fa-copy"></i> Sao chép nội dung này';
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(item.caption);
+        copyBtn.className = 'w-full px-4 py-2 text-sm font-bold border border-brand text-black rounded-xl bg-brand transition-all flex items-center justify-center gap-2';
+        copyBtn.innerHTML = '<i class="fas fa-check"></i> Đã chép vào khay nhớ';
+        setTimeout(() => {
+            copyBtn.className = 'w-full px-4 py-2 text-sm font-semibold border border-white/20 rounded-xl bg-white/5 hover:bg-brand/20 hover:text-brand hover:border-brand/50 transition-all flex items-center justify-center gap-2';
+            copyBtn.innerHTML = '<i class="far fa-copy"></i> Sao chép nội dung này';
+        }, 2000);
+      };
+      
+      card.appendChild(label);
+      card.appendChild(body);
+      card.appendChild(copyBtn);
+      resultsEl.appendChild(card);
+    });
+  }
+
+  genBtn.addEventListener('click', async () => {
+    clearError();
+    const apiKey = document.getElementById('apiKey').value.trim();
+    const contentRaw = document.getElementById('aiContent').value.trim();
+    const platform = document.getElementById('platform').value;
+
+    const urlMatch = contentRaw.match(/https?:\/\/\S+/);
+    const link = urlMatch ? urlMatch[0] : '';
+    const content = contentRaw.replace(link, '').trim();
+
+    if (!apiKey) { showError('Vui lòng nhập Gemini API Key để AI hoạt động.'); return; }
+    if (!content) { showError('Hãy nhập mô tả sản phẩm.'); return; }
+    if (!link) { showError('Không tìm thấy link trong nội dung. Vui lòng dán kèm link.'); return; }
+
+    genBtn.disabled = true;
+    genBtn.innerHTML = '<i class="fas fa-spinner fa-spin text-lg"></i> AI đang sáng tạo...';
+    resultsEl.innerHTML = '';
+
+    const prompt = `Bạn là chuyên gia viết caption tiếp thị liên kết cho mạng xã hội ${platform} tại Việt Nam.
+Sản phẩm: ${content}
+Link gốc (phải giữ nguyên, chèn rõ ràng trong caption): ${link}
+
+Viết 3 caption khác phong cách nhau (ví dụ: hài hước/gần gũi, chuyên nghiệp/tin cậy, kể chuyện/cảm xúc cá nhân), mỗi caption:
+- Bắt trend, ngôn ngữ tự nhiên như người Việt hay dùng trên mạng xã hội
+- Nêu rõ công dụng/lợi ích sản phẩm
+- Link gốc phải nằm LIỀN MẠCH trong nội dung caption
+- Kèm 5-8 hashtag liên quan cuối caption, sau link
+
+QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên trong giá trị "caption", nếu cần xuống dòng thì dùng ký tự escape \\n, TUYỆT ĐỐI không dùng xuống dòng thật. Ví dụ format:
+[{"style":"Hài hước - gần gũi","caption":"Dòng 1\\nDòng 2 #hashtag"},{"style":"Chuyên nghiệp - tin cậy","caption":"..."},{"style":"Kể chuyện - cảm xúc","caption":"..."}]`;
+
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        }
+      );
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message || 'Lỗi API');
+      const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      let clean = text.replace(/```json|```/g, '').trim();
+      let items;
+      try {
+        items = JSON.parse(clean);
+      } catch (parseErr) {
+        const fixed = clean.replace(/\r?\n/g, '\\n');
+        items = JSON.parse(fixed);
+      }
+      renderResults(items);
+      showToast("Tạo caption thành công!");
+    } catch (e) {
+      showError('Có lỗi khi tạo caption: ' + e.message);
+      console.error(e);
+    } finally {
+      genBtn.disabled = false;
+      genBtn.innerHTML = '<i class="fas fa-magic"></i> Bắt đầu Tạo Caption';
+    }
+  });
+</script>
+</body>
+</html>

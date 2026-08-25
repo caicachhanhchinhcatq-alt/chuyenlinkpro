@@ -20,6 +20,12 @@
 
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<!-- Firebase SDK (compat, dùng script tag thường, không cần build tool) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<!-- File riêng chứa API key Firebase (FIREBASE_CONFIG) - xem/sửa trong firebase-config.js -->
+<script src="firebase-config.js"></script>
 <script>
   tailwind.config = {
     theme: {
@@ -148,7 +154,7 @@
   }
 </style>
 </head>
-<body class="min-h-screen pb-24 text-textMain selection:bg-brand selection:text-black">
+<body class="min-h-screen text-textMain selection:bg-brand selection:text-black">
 
 <!-- Background Elements -->
 <div class="bg-image"></div>
@@ -158,6 +164,55 @@
 <div id="toast" class="bg-slate-800 border border-brand text-brand px-5 py-3 rounded-lg shadow-neon flex items-center gap-3">
   <i class="fas fa-check-circle text-lg"></i>
   <span id="toastMsg" class="font-medium">Thành công!</span>
+</div>
+
+<!-- ==================== MÀN HÌNH ĐĂNG NHẬP ADMIN ==================== -->
+<div id="loginScreen" class="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+  <div class="glass-panel w-full max-w-md p-8 rounded-3xl border border-brand/30 shadow-[0_0_50px_rgba(0,230,118,0.15)] relative">
+    <div class="text-center mb-8">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-brand/10 border border-brand/40 flex items-center justify-center text-brand text-3xl shadow-neon">
+        <i class="fas fa-user-shield"></i>
+      </div>
+      <h2 class="text-2xl font-black uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-brand to-teal-300">
+        Affiliate Pro
+      </h2>
+      <p class="text-xs text-textMuted mt-1">Đăng nhập Admin để sử dụng công cụ</p>
+    </div>
+
+    <form id="loginForm" class="space-y-5" autocomplete="on">
+      <div>
+        <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Email đăng nhập</label>
+        <div class="relative">
+          <i class="fas fa-user absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+          <input type="email" id="loginUsername" name="username" autocomplete="username" required placeholder="Nhập email admin..."
+                 class="w-full pl-11 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm shadow-inner" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-gray-300 uppercase mb-2">Mật khẩu</label>
+        <div class="relative">
+          <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+          <input type="password" id="loginPassword" name="password" autocomplete="current-password" required placeholder="Nhập mật khẩu..."
+                 class="w-full pl-11 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm shadow-inner" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between -mt-1">
+        <label class="flex items-center gap-2 text-xs text-gray-400 cursor-pointer select-none">
+          <input type="checkbox" id="loginRemember" checked class="rounded accent-brand" />
+          Ghi nhớ đăng nhập trên máy này
+        </label>
+        <button type="button" id="forgotPassBtn" class="text-xs text-brand hover:underline font-medium">Quên mật khẩu?</button>
+      </div>
+
+      <p id="loginErr" class="text-xs text-red-400 hidden bg-red-900/30 p-3 rounded-lg border border-red-500/30 text-center"></p>
+
+      <button id="loginBtn" type="submit" class="w-full py-3.5 bg-brand text-black font-bold text-base rounded-xl hover:bg-brandHover shadow-neon transition-all duration-300 flex items-center justify-center gap-2">
+        <i class="fas fa-sign-in-alt"></i> Đăng nhập
+      </button>
+    </form>
+  </div>
 </div>
 
 <!-- Bảng chờ nhỏ (loading badge) khi đang xử lý tác vụ nhanh: copy, dán, lọc link, thay thế -->
@@ -211,6 +266,34 @@
   </div>
 </div>
 
+<!-- Modal Đổi Mật Khẩu (dùng chung cho mọi người dùng, không chỉ Admin) -->
+<div id="changePasswordModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-4 hidden transition-opacity duration-300">
+  <div class="glass-panel max-w-md w-full rounded-2xl p-6 relative border border-brand/40 shadow-[0_0_30px_rgba(0,230,118,0.2)]">
+    <button onclick="closeChangePasswordModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white text-xl">
+      <i class="fas fa-times"></i>
+    </button>
+    <div class="flex items-center gap-3 mb-4">
+      <div class="w-12 h-12 rounded-xl bg-brand/20 border border-brand flex items-center justify-center text-brand text-2xl shadow-neon">
+        <i class="fas fa-key"></i>
+      </div>
+      <div>
+        <h3 class="text-lg font-bold text-white">Đổi mật khẩu của tôi</h3>
+        <p class="text-xs text-brand">Áp dụng cho tài khoản bạn đang đăng nhập</p>
+      </div>
+    </div>
+    <p class="text-xs text-gray-400 mb-4">Đổi mật khẩu cho tài khoản bạn đang dùng để đăng nhập. Hoặc dùng nút "Quên mật khẩu?" ở màn hình đăng nhập nếu bạn không nhớ mật khẩu cũ.</p>
+    <div class="mb-4">
+      <label class="block text-xs font-medium text-gray-300 mb-1.5">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+      <input id="changePassNew" type="password" autocomplete="new-password" placeholder="Nhập mật khẩu mới"
+             class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
+    </div>
+    <button id="changePassBtn" onclick="changeOwnPassword()" class="w-full py-3 bg-brand text-black font-bold text-sm rounded-xl hover:bg-brandHover shadow-neon transition-all disabled:opacity-50 disabled:shadow-none">
+      <i class="fas fa-key mr-1"></i> Đổi mật khẩu
+    </button>
+    <p id="changePassErr" class="text-red-400 text-xs mt-3 hidden bg-red-900/30 p-3 rounded-lg border border-red-500/30"></p>
+  </div>
+</div>
+
 <!-- Modal Hướng Dẫn Lấy API Key -->
 <div id="apiGuideModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-4 hidden transition-opacity duration-300">
   <div class="glass-panel max-w-xl w-full rounded-2xl p-6 relative border border-brand/40 shadow-[0_0_30px_rgba(0,230,118,0.2)] max-h-[90vh] overflow-y-auto">
@@ -247,11 +330,22 @@
   </div>
 </div>
 
+<div id="mainApp" class="hidden">
 <div id="main-swipe-area" class="max-w-5xl mx-auto p-4 md:p-6 min-h-[85vh]">
   
   <!-- Header Logo thu gọn -->
   <div class="glass-panel flex flex-col items-center justify-center mb-6 p-5 rounded-2xl relative">
-    
+
+    <!-- Nút Đăng xuất & Đổi mật khẩu (dùng chung cho mọi người dùng, không chỉ Admin) -->
+    <div class="absolute top-4 left-4 flex items-center gap-2">
+      <button onclick="showChangePasswordModal()" title="Đổi mật khẩu của tôi" class="text-xs bg-slate-800/70 border border-slate-500/40 text-gray-300 hover:bg-slate-700 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5">
+        <i class="fas fa-key"></i> <span class="hidden sm:inline">Đổi MK</span>
+      </button>
+      <button onclick="handleLogout()" class="text-xs bg-red-500/10 border border-red-500/40 text-red-400 hover:bg-red-500 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5">
+        <i class="fas fa-sign-out-alt"></i> <span class="hidden sm:inline">Đăng xuất</span>
+      </button>
+    </div>
+
     <!-- Nút Cài đặt iOS App nhanh trên Header -->
     <button onclick="showIosModal()" class="absolute top-4 right-4 text-xs bg-brand/10 border border-brand/40 text-brand hover:bg-brand hover:text-black font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
       <i class="fab fa-apple"></i> <span class="hidden sm:inline">Thêm ra</span> Màn hình
@@ -278,45 +372,6 @@
         <i class="fas fa-robot text-brand"></i> Tạo caption tiếp thị liên kết
       </h2>
       <p class="text-sm text-textMuted mb-6">Nhập nội dung sản phẩm và link, AI sẽ tạo caption hợp xu hướng kèm hashtag.</p>
-
-      <div class="mb-5">
-        <div class="flex items-center justify-between mb-2">
-          <label class="block text-sm font-medium text-gray-300">Gemini API key</label>
-          <div class="flex items-center gap-2">
-            <button onclick="pasteFromClipboard('apiKey')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
-              <i class="fas fa-paste"></i> Dán
-            </button>
-            <button onclick="showApiGuideModal()" class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
-              <i class="fas fa-info-circle"></i> Hướng dẫn lấy Key
-            </button>
-          </div>
-        </div>
-        <input id="apiKey" type="password" placeholder="Dán API key lấy từ aistudio.google.com" 
-               class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
-        <p class="text-xs text-gray-400 mt-2">Lấy API key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" class="text-brand hover:underline">aistudio.google.com</a></p>
-      </div>
-
-      <div class="mb-5">
-        <div class="flex items-center justify-between mb-2">
-          <label class="block text-sm font-medium text-gray-300">Model ID (tùy chọn)</label>
-          <div class="flex items-center gap-2">
-            <button onclick="pasteFromClipboard('modelId')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
-              <i class="fas fa-paste"></i> Dán
-            </button>
-            <button type="button" id="convertModelBtn" title="Gõ tên kiểu 'Gemini 3.6 Flash' rồi bấm để tự đổi thành ID chuẩn"
-                    class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
-              <i class="fas fa-wand-magic-sparkles"></i> Chuyển tên → ID
-            </button>
-          </div>
-        </div>
-        <input id="modelId" type="text" placeholder="Để trống = tự động chọn model mới nhất. Ví dụ: gemini-3.6-flash"
-               class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
-        <p class="text-xs text-gray-400 mt-2">
-          Khi Google đổi tên model, chỉ cần dán tên model mới vào đây — không cần sửa code. App tự lưu lại cho lần sau.<br>
-          Cách viết ID chuẩn: viết thường, nối bằng dấu gạch ngang, không dấu cách. Ví dụ: "Gemini 3.6 Flash" → <code class="text-brand">gemini-3.6-flash</code>, "Gemini 2.5 Pro" → <code class="text-brand">gemini-2.5-pro</code>.
-          Hoặc gõ tên thường rồi bấm nút "Chuyển tên → ID" ở trên. Nếu không chắc, xem code mẫu tại <a href="https://aistudio.google.com" target="_blank" class="text-brand hover:underline">aistudio.google.com</a> để lấy ID chính xác.
-        </p>
-      </div>
 
       <div class="mb-5">
         <div class="flex items-center justify-between mb-2">
@@ -446,6 +501,146 @@
 
   </div>
 
+  <div id="tab-settings" class="hidden space-y-5">
+
+    <div id="adminOnlySettings" class="hidden space-y-5">
+
+    <!-- Box: Cấu hình Gemini API -->
+    <div class="glass-panel p-5 rounded-2xl">
+      <h3 class="text-sm font-bold text-brand uppercase tracking-wide mb-4"><i class="fas fa-cog mr-2"></i>Cài đặt AI (Gemini)</h3>
+
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-medium text-gray-300">Gemini API key</label>
+          <div class="flex items-center gap-2">
+            <button onclick="pasteFromClipboard('apiKey')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+              <i class="fas fa-paste"></i> Dán
+            </button>
+            <button onclick="showApiGuideModal()" class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
+              <i class="fas fa-info-circle"></i> Hướng dẫn lấy Key
+            </button>
+          </div>
+        </div>
+        <input id="apiKey" type="password" placeholder="Dán API key lấy từ aistudio.google.com" 
+               class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
+        <p class="text-xs text-gray-400 mt-2">Lấy API key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" class="text-brand hover:underline">aistudio.google.com</a></p>
+      </div>
+
+      <div class="mb-1">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-medium text-gray-300">Model ID (tùy chọn)</label>
+          <div class="flex items-center gap-2">
+            <button onclick="pasteFromClipboard('modelId')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+              <i class="fas fa-paste"></i> Dán
+            </button>
+            <button type="button" id="convertModelBtn" title="Gõ tên kiểu 'Gemini 3.6 Flash' rồi bấm để tự đổi thành ID chuẩn"
+                    class="text-xs bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-semibold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
+              <i class="fas fa-wand-magic-sparkles"></i> Chuyển tên → ID
+            </button>
+          </div>
+        </div>
+        <input id="modelId" type="text" placeholder="Để trống = tự động chọn model mới nhất. Ví dụ: gemini-3.6-flash"
+               class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
+        <p class="text-xs text-gray-400 mt-2">
+          Khi Google đổi tên model, chỉ cần dán tên model mới vào đây — không cần sửa code. App tự lưu lại cho lần sau.<br>
+          Cách viết ID chuẩn: viết thường, nối bằng dấu gạch ngang, không dấu cách. Ví dụ: "Gemini 3.6 Flash" → <code class="text-brand">gemini-3.6-flash</code>, "Gemini 2.5 Pro" → <code class="text-brand">gemini-2.5-pro</code>.
+          Hoặc gõ tên thường rồi bấm nút "Chuyển tên → ID" ở trên. Nếu không chắc, xem code mẫu tại <a href="https://aistudio.google.com" target="_blank" class="text-brand hover:underline">aistudio.google.com</a> để lấy ID chính xác.
+        </p>
+      </div>
+
+      <button id="saveGeminiSettingsBtn" onclick="saveGeminiSettings()"
+              class="w-full mt-4 py-3 bg-brand text-black font-bold text-sm rounded-xl hover:bg-brandHover shadow-neon transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2">
+        <i class="fas fa-cloud-upload-alt"></i> <span id="saveGeminiSettingsBtnText">Lưu cài đặt AI</span>
+      </button>
+      <p id="geminiSettingsErr" class="text-red-400 text-xs mt-3 hidden bg-red-900/30 p-3 rounded-lg border border-red-500/30"></p>
+    </div>
+
+    <!-- Box: Cấu hình Firebase -->
+    <div class="glass-panel p-5 rounded-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-bold text-brand uppercase tracking-wide"><i class="fas fa-fire mr-2"></i>Cấu hình Firebase</h3>
+        <span id="fbStatus" class="text-xs px-2.5 py-1 rounded-md border font-bold bg-red-500/10 border-red-500/30 text-red-400">Chưa kết nối</span>
+      </div>
+      <p class="text-xs text-gray-400 mb-4">
+        Config Firebase (API key) được đặt trong file riêng <code class="text-brand">firebase-config.js</code> (cùng thư mục với index.html), không lưu ở bộ nhớ trình duyệt. Nếu bạn thấy "Chưa kết nối", nghĩa là chưa điền config vào file đó — bấm nút bên dưới để xem hướng dẫn.
+      </p>
+      <button onclick="showFbGuideModal()" class="w-full py-3 bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-black font-bold text-sm rounded-xl transition-all">
+        <i class="fas fa-info-circle mr-1"></i> Hướng dẫn lấy Config &amp; dán vào code
+      </button>
+      <p id="fbErr" class="text-red-400 text-xs mt-3 hidden bg-red-900/30 p-3 rounded-lg border border-red-500/30"></p>
+    </div>
+
+    <!-- Box: Quản lý người dùng -->
+    <div class="glass-panel p-5 rounded-2xl">
+      <h3 class="text-sm font-bold text-brand uppercase tracking-wide mb-4"><i class="fas fa-users mr-2"></i>Quản lý người dùng</h3>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Email người dùng mới</label>
+          <input id="newUserUsername" type="email" placeholder="vd: nhanvien01@congty.com"
+                 class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Mật khẩu (tối thiểu 6 ký tự)</label>
+          <input id="newUserPassword" type="text" placeholder="Nhập mật khẩu"
+                 class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
+        </div>
+      </div>
+      <button id="addUserBtn" class="w-full py-3 bg-brand text-black font-bold text-sm rounded-xl hover:bg-brandHover shadow-neon transition-all disabled:opacity-50 disabled:shadow-none">
+        <i class="fas fa-user-plus mr-1"></i> Thêm người dùng
+      </button>
+      <p id="addUserErr" class="text-red-400 text-xs mt-3 hidden bg-red-900/30 p-3 rounded-lg border border-red-500/30"></p>
+      <p class="text-xs text-gray-500 mt-3">
+        <i class="fas fa-info-circle text-brand mr-1"></i>
+        Tài khoản tạo ở đây là tài khoản Firebase Authentication thật (email/mật khẩu) — người dùng đăng nhập ngay được ở màn hình đăng nhập, không cần thao tác gì thêm trong Firebase Console.
+      </p>
+
+      <div class="mt-5 pt-4 border-t border-white/10">
+        <h4 class="text-xs font-bold text-gray-300 uppercase mb-3">Danh sách người dùng</h4>
+        <div id="userList" class="space-y-2">
+          <p class="text-xs text-gray-500">Chưa kết nối Firebase hoặc chưa có người dùng nào.</p>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- /#adminOnlySettings -->
+
+  </div>
+
+  <!-- Modal Hướng Dẫn Lấy Firebase Config -->
+  <div id="fbGuideModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-4 hidden transition-opacity duration-300">
+    <div class="glass-panel max-w-xl w-full rounded-2xl p-6 relative border border-brand/40 shadow-[0_0_30px_rgba(0,230,118,0.2)] max-h-[90vh] overflow-y-auto">
+      <button onclick="closeFbGuideModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white text-xl">
+        <i class="fas fa-times"></i>
+      </button>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-12 h-12 rounded-xl bg-brand/20 border border-brand flex items-center justify-center text-brand text-2xl shadow-neon">
+          <i class="fas fa-fire"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-white">Hướng dẫn lấy Firebase Config</h3>
+          <p class="text-xs text-brand">Hoàn toàn miễn phí từ Google</p>
+        </div>
+      </div>
+      <div class="text-sm text-gray-300 leading-relaxed space-y-3">
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">1</span> <span>Truy cập <a href="https://console.firebase.google.com" target="_blank" class="text-brand hover:underline font-bold">console.firebase.google.com</a>, đăng nhập bằng tài khoản Google.</span></p>
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">2</span> <span>Bấm <strong>"Add project" / "Thêm dự án"</strong>, đặt tên rồi bấm Tiếp tục qua các bước (có thể tắt Google Analytics nếu không cần) để tạo dự án.</span></p>
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">3</span> <span>Trong dự án vừa tạo, vào menu bên trái chọn <strong>Build → Firestore Database</strong>, bấm <strong>Create database</strong>, chọn khu vực rồi chọn chế độ <strong>Test mode</strong> (để dùng thử nhanh, sau này nên chỉnh rule bảo mật lại).</span></p>
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">4</span> <span>Quay lại trang tổng quan dự án (Project Overview), bấm biểu tượng <strong>Web <i class="fas fa-code"></i></strong> ("</&gt;") để thêm một Web App mới, đặt tên rồi bấm <strong>Register app</strong>.</span></p>
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">5</span> <span>Firebase sẽ hiện đoạn code chứa object <strong>firebaseConfig</strong> (apiKey, authDomain, projectId...) — copy toàn bộ object đó.</span></p>
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">6</span> <span>Mở file <strong>firebase-config.js</strong> (nằm cùng thư mục với index.html) bằng trình soạn thảo (Notepad, VS Code...), thay các giá trị trong <code class="text-brand">FIREBASE_CONFIG</code> bằng config bạn vừa copy. Lưu file lại.</span></p>
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">7</span> <span>Mở lại file index.html (F5/reload nếu đang mở sẵn) — hai file phải nằm cùng thư mục để index.html nạp được firebase-config.js. App sẽ tự động kết nối Firebase — không cần nhập gì thêm, và config không lưu ở bộ nhớ trình duyệt (localStorage) của thiết bị.</span></p>
+        <p class="flex items-start gap-2"><span class="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full bg-slate-700 text-white text-xs mt-0.5">8</span> <span>Xong! Từ giờ khi bấm "Thêm người dùng", dữ liệu (tên đăng nhập, mật khẩu) sẽ được ghi vào collection <strong>users</strong> trên Firestore.</span></p>
+        <p class="flex items-start gap-2 text-yellow-400"><i class="fas fa-triangle-exclamation mt-0.5"></i> <span>Lưu ý: API key nằm ngay trong file HTML nên bất kỳ ai mở được file/xem "View Source" đều thấy được key này. Hãy vào Firebase Console → Firestore Database → tab <strong>Rules</strong> để giới hạn quyền đọc/ghi collection <strong>users</strong>, tránh để chế độ Test mode (mở hoàn toàn) quá lâu.</span></p>
+      </div>
+      <div class="text-center mt-6">
+        <button onclick="closeFbGuideModal()" class="w-full py-3 bg-brand text-black font-bold rounded-xl hover:bg-brandHover shadow-neon transition-all">
+          Đã hiểu, đóng hướng dẫn
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Khu vực Ủng hộ tác giả (Cố định ở cuối app) -->
   <div class="glass-panel mt-10 p-6 rounded-2xl flex flex-col items-center justify-center text-center border-t-2 border-t-brand/30">
     <h3 class="text-lg font-bold text-brand mb-3 uppercase tracking-wider flex items-center justify-center gap-2">
@@ -460,6 +655,8 @@
   </div>
 
 </div>
+<div class="pb-24"></div>
+</div><!-- /#mainApp -->
 
 <!-- Bottom Navigation Bar -->
 <div class="bottom-nav">
@@ -475,9 +672,143 @@
     <i class="fab fa-apple text-brand"></i>
     <span>Tải App</span>
   </button>
+  <button onclick="switchTab('tab-settings')" id="nav-tab-settings" class="nav-item hidden">
+    <i class="fas fa-cog"></i>
+    <span>Cài đặt</span>
+  </button>
 </div>
 
 <script>
+  // --- ĐĂNG NHẬP ADMIN (Firebase Authentication thật) ---
+  // Tài khoản admin được tạo trong Firebase Console > Authentication > Users,
+  // không còn so sánh chuỗi cứng trong code như trước.
+
+  // Email admin duy nhất được quyền vào tab Cài đặt (cấu hình AI, Firebase, quản lý người dùng).
+  // Người dùng khác đăng nhập bình thường sẽ chỉ thấy Tạo caption / Chuyển link / Tải app.
+  const ADMIN_EMAIL = 'kunkun6593@gmail.com';
+  let isAdmin = false;
+
+  function showMainApp() {
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('mainApp').classList.remove('hidden');
+  }
+  function showLoginScreen() {
+    document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('mainApp').classList.add('hidden');
+  }
+
+  // Bật/tắt các phần chỉ dành cho Admin dựa trên email đăng nhập.
+  function applyRoleUI(user) {
+    isAdmin = !!user && user.email === ADMIN_EMAIL;
+
+    const navSettings = document.getElementById('nav-tab-settings');
+    const adminOnlyBoxes = document.getElementById('adminOnlySettings');
+
+    if (isAdmin) {
+      navSettings.classList.remove('hidden');
+      if (adminOnlyBoxes) adminOnlyBoxes.classList.remove('hidden');
+    } else {
+      navSettings.classList.add('hidden');
+      if (adminOnlyBoxes) adminOnlyBoxes.classList.add('hidden');
+      // Nếu đang đứng ở tab Cài đặt (vd. còn nhớ trạng thái cũ) mà không phải admin, đưa về tab Tạo caption
+      if (!document.getElementById('tab-settings').classList.contains('hidden')) {
+        switchTab('tab-caption');
+      }
+    }
+  }
+
+  // Theo dõi trạng thái đăng nhập Firebase Auth theo thời gian thực.
+  // Chờ Firebase App khởi tạo xong (autoConnectFirebase chạy phía dưới) rồi mới gắn listener.
+  function attachAuthListener() {
+    if (typeof fbApp === 'undefined' || !fbApp) { setTimeout(attachAuthListener, 200); return; }
+    fbApp.auth().onAuthStateChanged((user) => {
+      if (user) {
+        showMainApp();
+        applyRoleUI(user);
+        // Chỉ đọc/ghi dữ liệu Firestore sau khi xác thực thành công (đúng với rule request.auth != null)
+        if (isAdmin) {
+          listenUsers();
+          loadGeminiSettingsFromFirebase();
+        }
+      } else {
+        showLoginScreen();
+        applyRoleUI(null);
+        // Huỷ lắng nghe realtime khi đăng xuất để tránh gọi Firestore lúc chưa đăng nhập
+        if (usersUnsubscribe) { usersUnsubscribe(); usersUnsubscribe = null; }
+      }
+    });
+  }
+  setTimeout(attachAuthListener, 0);
+
+  document.getElementById('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('loginUsername').value.trim();
+    const pass = document.getElementById('loginPassword').value.trim();
+    const remember = document.getElementById('loginRemember').checked;
+    const errEl = document.getElementById('loginErr');
+    const btn = document.getElementById('loginBtn');
+    errEl.classList.add('hidden');
+
+    if (!fbApp) {
+      errEl.textContent = "Chưa kết nối được Firebase, vui lòng thử lại sau giây lát.";
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    btn.disabled = true;
+    // "Ghi nhớ đăng nhập": LOCAL = vẫn đăng nhập ở lần mở app sau (kể cả đóng trình duyệt);
+    // SESSION = chỉ giữ đăng nhập trong tab hiện tại, đóng trình duyệt là phải đăng nhập lại.
+    const persistence = remember
+      ? firebase.auth.Auth.Persistence.LOCAL
+      : firebase.auth.Auth.Persistence.SESSION;
+
+    fbApp.auth().setPersistence(persistence)
+      .then(() => fbApp.auth().signInWithEmailAndPassword(email, pass))
+      .then(() => {
+        showToast("Đăng nhập Admin thành công!");
+        // Không xoá ngay giá trị 2 ô input ở đây — để trống chúng ngay sau khi submit
+        // sẽ khiến trình duyệt (Chrome/Safari/Edge...) không nhận diện được để hiện
+        // popup "Lưu mật khẩu?". Chờ màn hình chính hiện ra rồi mới dọn form.
+        setTimeout(() => {
+          document.getElementById('loginUsername').value = '';
+          document.getElementById('loginPassword').value = '';
+        }, 1200);
+        btn.disabled = false;
+      })
+      .catch((err) => {
+        errEl.textContent = "Sai email hoặc mật khẩu!";
+        errEl.classList.remove('hidden');
+        btn.classList.add('animate-pulse');
+        setTimeout(() => btn.classList.remove('animate-pulse'), 500);
+        btn.disabled = false;
+        console.error(err);
+      });
+  });
+
+  // "Quên mật khẩu?" — gửi email đặt lại mật khẩu qua Firebase Auth
+  document.getElementById('forgotPassBtn').addEventListener('click', () => {
+    const email = document.getElementById('loginUsername').value.trim();
+    const errEl = document.getElementById('loginErr');
+    if (!fbApp) { showToast('Chưa kết nối được Firebase.', true); return; }
+    if (!email) {
+      errEl.textContent = "Nhập email ở ô trên trước, rồi bấm lại \"Quên mật khẩu?\".";
+      errEl.classList.remove('hidden');
+      return;
+    }
+    fbApp.auth().sendPasswordResetEmail(email)
+      .then(() => showToast('Đã gửi email đặt lại mật khẩu tới ' + email + '!'))
+      .catch((err) => {
+        errEl.textContent = "Không gửi được email đặt lại mật khẩu: " + err.message;
+        errEl.classList.remove('hidden');
+      });
+  });
+
+  function handleLogout() {
+    fbApp.auth().signOut().then(() => {
+      showToast("Đã đăng xuất.");
+    });
+  }
+
   // --- THÔNG BÁO VÀ HƯỚNG DẪN CÀI ĐẶT IOS ---
   function showIosModal() {
     const modal = document.getElementById('iosModal');
@@ -488,6 +819,16 @@
     const modal = document.getElementById('iosModal');
     modal.classList.add('hidden');
     localStorage.setItem('iosModalClosed', 'true');
+  }
+
+  // --- Logic bật tắt Modal Đổi mật khẩu (dùng chung cho mọi người dùng) ---
+  function showChangePasswordModal() {
+    document.getElementById('changePassErr').classList.add('hidden');
+    document.getElementById('changePassNew').value = '';
+    document.getElementById('changePasswordModal').classList.remove('hidden');
+  }
+  function closeChangePasswordModal() {
+    document.getElementById('changePasswordModal').classList.add('hidden');
   }
 
   // --- STREAMING_CHUNK:Logic bật tắt Modal hướng dẫn lấy API Key ---
@@ -543,9 +884,12 @@
   function switchTab(tabId) {
     document.getElementById('tab-caption').classList.add('hidden');
     document.getElementById('tab-link').classList.add('hidden');
+    document.getElementById('tab-settings').classList.add('hidden');
     
     document.getElementById('nav-tab-caption').className = 'nav-item';
     document.getElementById('nav-tab-link').className = 'nav-item';
+    // Nút Cài đặt chỉ admin mới thấy — giữ nguyên trạng thái ẩn/hiện đã áp theo vai trò, chỉ đổi active/không active
+    document.getElementById('nav-tab-settings').className = isAdmin ? 'nav-item' : 'nav-item hidden';
     
     const targetTab = document.getElementById(tabId);
     targetTab.classList.remove('hidden');
@@ -962,6 +1306,284 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
       genBtn.innerHTML = '<i class="fas fa-magic"></i> Bắt đầu Tạo Caption';
     }
   });
+
+  // ==================== FIREBASE: KẾT NỐI & QUẢN LÝ NGƯỜI DÙNG ====================
+  // FIREBASE_CONFIG được khai báo trong file riêng "firebase-config.js" (đã nạp ở thẻ <head>)
+  let fbApp = null;
+  let fbDb = null;
+  let usersUnsubscribe = null;
+
+  function showFbGuideModal() { document.getElementById('fbGuideModal').classList.remove('hidden'); }
+  function closeFbGuideModal() { document.getElementById('fbGuideModal').classList.add('hidden'); }
+
+  function setFbStatus(connected) {
+    const el = document.getElementById('fbStatus');
+    if (connected) {
+      el.textContent = 'Đã kết nối';
+      el.className = 'text-xs px-2.5 py-1 rounded-md border font-bold bg-brand/10 border-brand/30 text-brand';
+    } else {
+      el.textContent = 'Chưa kết nối';
+      el.className = 'text-xs px-2.5 py-1 rounded-md border font-bold bg-red-500/10 border-red-500/30 text-red-400';
+    }
+  }
+
+  function showFbErr(msg) {
+    const el = document.getElementById('fbErr');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+  function clearFbErr() {
+    document.getElementById('fbErr').classList.add('hidden');
+  }
+
+  // Khởi tạo (hoặc khởi tạo lại) kết nối Firebase từ 1 object config
+  function connectFirebase(config) {
+    try {
+      if (fbApp) {
+        // Nếu đã có app trước đó (đổi config), xoá app cũ trước khi tạo mới
+        fbApp.delete().catch(() => {});
+      }
+      fbApp = firebase.initializeApp(config, 'affProApp_' + Date.now());
+      fbDb = fbApp.firestore();
+      setFbStatus(true);
+      clearFbErr();
+      return true;
+    } catch (e) {
+      console.error(e);
+      showFbErr('Kết nối Firebase thất bại: ' + e.message);
+      setFbStatus(false);
+      return false;
+    }
+  }
+
+  // ==================== FIREBASE: LƯU/ĐỌC CÀI ĐẶT AI (Gemini API key + Model ID) ====================
+  // Lưu vào collection "settings", document "gemini" trên Firestore.
+  async function saveGeminiSettings() {
+    const errEl = document.getElementById('geminiSettingsErr');
+    errEl.classList.add('hidden');
+
+    if (!fbDb) {
+      errEl.textContent = 'Chưa kết nối Firebase. Vui lòng kiểm tra lại cấu hình Firebase bên dưới.';
+      errEl.classList.remove('hidden');
+      showToast('Chưa kết nối Firebase.', true);
+      return;
+    }
+
+    const apiKeyVal = document.getElementById('apiKey').value.trim();
+    const modelIdVal = document.getElementById('modelId').value.trim();
+
+    const btn = document.getElementById('saveGeminiSettingsBtn');
+    const btnText = document.getElementById('saveGeminiSettingsBtnText');
+    const originalText = btnText.textContent;
+    btn.disabled = true;
+    btnText.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang lưu...';
+
+    try {
+      await fbDb.collection('settings').doc('gemini').set({
+        apiKey: apiKeyVal,
+        modelId: modelIdVal,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+
+      // Vẫn giữ bản sao ở localStorage để tự điền nhanh trên thiết bị này.
+      try {
+        if (modelIdVal) localStorage.setItem('gemini_model_id', modelIdVal);
+      } catch (e) { /* bỏ qua nếu localStorage bị chặn */ }
+
+      btnText.innerHTML = '<i class="fas fa-check"></i> Đã lưu!';
+      showToast('Đã lưu cài đặt AI thành công!');
+      setTimeout(() => { btnText.textContent = originalText; btn.disabled = false; }, 1500);
+    } catch (e) {
+      console.error(e);
+      errEl.textContent = 'Lưu thất bại: ' + e.message;
+      errEl.classList.remove('hidden');
+      showToast('Lưu cài đặt AI thất bại!', true);
+      btnText.textContent = originalText;
+      btn.disabled = false;
+    }
+  }
+
+  // Tự động điền lại API key + Model ID đã lưu trên Firestore khi kết nối Firebase.
+  async function loadGeminiSettingsFromFirebase() {
+    if (!fbDb) return;
+    try {
+      const doc = await fbDb.collection('settings').doc('gemini').get();
+      if (doc.exists) {
+        const data = doc.data();
+        if (data.apiKey) document.getElementById('apiKey').value = data.apiKey;
+        if (data.modelId) document.getElementById('modelId').value = data.modelId;
+      }
+    } catch (e) {
+      console.error('Không tải được cài đặt AI từ Firebase:', e);
+    }
+  }
+
+  // Tự động kết nối Firebase bằng config đã gắn cứng trong code (FIREBASE_CONFIG ở trên)
+  (function autoConnectFirebase() {
+    if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.includes('DÁN_API_KEY')) {
+      showFbErr('Chưa gắn Firebase Config vào code. Bấm "Hướng dẫn lấy Config & dán vào code" bên dưới để thực hiện.');
+      setFbStatus(false);
+      return;
+    }
+    connectFirebase(FIREBASE_CONFIG);
+  })();
+
+  // Lắng nghe realtime danh sách người dùng trong collection "users"
+  // (chỉ chứa hồ sơ: email/uid/ngày tạo — KHÔNG chứa mật khẩu, vì mật khẩu giờ do
+  // Firebase Authentication tự quản lý và mã hoá, không thể đọc lại được nữa)
+  function listenUsers() {
+    if (!fbDb) return;
+    if (usersUnsubscribe) usersUnsubscribe();
+    const listEl = document.getElementById('userList');
+    usersUnsubscribe = fbDb.collection('users').orderBy('createdAt', 'desc')
+      .onSnapshot((snapshot) => {
+        if (snapshot.empty) {
+          listEl.innerHTML = '<p class="text-xs text-gray-500">Chưa có người dùng nào.</p>';
+          return;
+        }
+        listEl.innerHTML = '';
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between bg-slate-800/70 border border-white/5 rounded-xl px-4 py-2.5';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-white truncate">${escapeHtml(data.email || data.username || '')}</p>
+              <p class="text-xs text-gray-500 truncate">Tài khoản Firebase Authentication</p>
+            </div>
+            <button class="text-red-400 hover:text-red-300 text-sm px-2 flex-shrink-0" title="Xoá hồ sơ (không xoá tài khoản đăng nhập)">
+              <i class="fas fa-trash-alt"></i>
+            </button>`;
+          row.querySelector('button').addEventListener('click', () => deleteUser(doc.id));
+          listEl.appendChild(row);
+        });
+      }, (err) => {
+        console.error(err);
+        listEl.innerHTML = '<p class="text-xs text-red-400">Lỗi tải danh sách: ' + escapeHtml(err.message) + '</p>';
+      });
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // Xoá hồ sơ 1 người dùng khỏi Firestore theo id document.
+  // Lưu ý: thao tác này chỉ xoá dòng hiển thị trong danh sách, KHÔNG xoá được
+  // tài khoản đăng nhập thật trên Firebase Authentication (client SDK không cho phép
+  // xoá tài khoản người khác). Muốn khoá hẳn đăng nhập của họ, vào Firebase Console
+  // > Authentication > Users > chọn tài khoản > Disable/Delete.
+  async function deleteUser(docId) {
+    if (!fbDb) { showToast('Chưa kết nối Firebase.'); return; }
+    if (!confirm('Xoá hồ sơ người dùng này khỏi danh sách?\n(Tài khoản đăng nhập thật cần vô hiệu hoá riêng trong Firebase Console > Authentication)')) return;
+    try {
+      await fbDb.collection('users').doc(docId).delete();
+      showToast('Đã xoá hồ sơ người dùng!');
+    } catch (e) {
+      console.error(e);
+      showToast('Xoá thất bại: ' + e.message);
+    }
+  }
+
+  function showAddUserErr(msg) {
+    const el = document.getElementById('addUserErr');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+  function clearAddUserErr() {
+    document.getElementById('addUserErr').classList.add('hidden');
+  }
+
+  // Tạo người dùng mới = tạo THẬT một tài khoản Firebase Authentication (email/mật khẩu).
+  // Vấn đề: nếu gọi createUserWithEmailAndPassword() trên app Auth admin đang dùng để
+  // đăng nhập, Firebase sẽ tự đăng nhập luôn vào tài khoản MỚI đó và văng admin ra
+  // (không có Admin SDK/backend nào ở đây để tránh việc này). Cách khắc phục thuần
+  // client-side: dùng một Firebase App phụ ("secondaryApp"), tạo tài khoản trên app phụ
+  // đó rồi đăng xuất + xoá app phụ ngay, phiên đăng nhập của admin ở app chính không đổi.
+  const addUserBtn = document.getElementById('addUserBtn');
+  addUserBtn.addEventListener('click', async () => {
+    clearAddUserErr();
+    const email = document.getElementById('newUserUsername').value.trim();
+    const password = document.getElementById('newUserPassword').value.trim();
+
+    if (!fbApp || !fbDb) { showAddUserErr('Chưa kết nối Firebase. Hãy dán Config và bấm "Lưu & Kết nối Firebase" ở trên trước.'); return; }
+    if (!email) { showAddUserErr('Vui lòng nhập email.'); return; }
+    if (password.length < 6) { showAddUserErr('Mật khẩu cần tối thiểu 6 ký tự (yêu cầu của Firebase).'); return; }
+
+    addUserBtn.disabled = true;
+    addUserBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang thêm...';
+
+    let secondaryApp = null;
+    try {
+      // App phụ dùng chung config với app chính nhưng có tên riêng -> phiên đăng nhập tách biệt
+      secondaryApp = firebase.initializeApp(fbApp.options, 'secondaryApp_' + Date.now());
+      const cred = await secondaryApp.auth().createUserWithEmailAndPassword(email, password);
+      const newUid = cred.user.uid;
+
+      // Ghi hồ sơ (không chứa mật khẩu) vào Firestore bằng app CHÍNH (nơi admin vẫn đang đăng nhập)
+      await fbDb.collection('users').doc(newUid).set({
+        email,
+        uid: newUid,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      // Đăng xuất app phụ rồi xoá app phụ đi, không ảnh hưởng phiên admin ở app chính
+      await secondaryApp.auth().signOut();
+      await secondaryApp.delete();
+
+      document.getElementById('newUserUsername').value = '';
+      document.getElementById('newUserPassword').value = '';
+      showToast('Đã thêm người dùng "' + email + '"! Họ đăng nhập được ngay.');
+    } catch (e) {
+      console.error(e);
+      let msg = e.message;
+      if (e.code === 'auth/email-already-in-use') msg = 'Email này đã có tài khoản đăng nhập rồi.';
+      if (e.code === 'auth/invalid-email') msg = 'Email không hợp lệ.';
+      showAddUserErr('Thêm người dùng thất bại: ' + msg);
+      if (secondaryApp) { try { await secondaryApp.delete(); } catch (e2) {} }
+    } finally {
+      addUserBtn.disabled = false;
+      addUserBtn.innerHTML = '<i class="fas fa-user-plus mr-1"></i> Thêm người dùng';
+    }
+  });
+
+  // ==================== ĐỔI MẬT KHẨU CHO TÀI KHOẢN ĐANG ĐĂNG NHẬP ====================
+  async function changeOwnPassword() {
+    const newPassEl = document.getElementById('changePassNew');
+    const errEl = document.getElementById('changePassErr');
+    const btn = document.getElementById('changePassBtn');
+    errEl.classList.add('hidden');
+
+    const user = fbApp && fbApp.auth().currentUser;
+    if (!user) { showToast('Bạn cần đăng nhập trước.', true); return; }
+    const newPass = newPassEl.value.trim();
+    if (newPass.length < 6) {
+      errEl.textContent = 'Mật khẩu mới cần tối thiểu 6 ký tự.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang đổi...';
+    try {
+      await user.updatePassword(newPass);
+      newPassEl.value = '';
+      showToast('Đã đổi mật khẩu thành công!');
+      closeChangePasswordModal();
+    } catch (e) {
+      console.error(e);
+      // Firebase yêu cầu đăng nhập "gần đây" (recent login) để đổi mật khẩu vì lý do bảo mật.
+      // Nếu phiên đăng nhập đã cũ, cần đăng xuất rồi đăng nhập lại trước khi đổi.
+      if (e.code === 'auth/requires-recent-login') {
+        errEl.textContent = 'Phiên đăng nhập đã lâu, vui lòng đăng xuất rồi đăng nhập lại trước khi đổi mật khẩu.';
+      } else {
+        errEl.textContent = 'Đổi mật khẩu thất bại: ' + e.message;
+      }
+      errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-key mr-1"></i> Đổi mật khẩu';
+    }
+  }
 </script>
 </body>
 </html>

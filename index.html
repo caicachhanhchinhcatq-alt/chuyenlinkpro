@@ -166,8 +166,13 @@
   <span id="toastMsg" class="font-medium">Thành công!</span>
 </div>
 
+<!-- Màn hình chờ khi app kiểm tra phiên đăng nhập cũ, tránh nháy màn hình đăng nhập -->
+<div id="authCheckingScreen" class="fixed inset-0 z-[600] flex items-center justify-center bg-black">
+  <i class="fas fa-spinner fa-spin text-brand text-4xl"></i>
+</div>
+
 <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ADMIN ==================== -->
-<div id="loginScreen" class="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+<div id="loginScreen" class="fixed inset-0 z-[500] hidden items-center justify-center p-4 bg-black/90 backdrop-blur-md">
   <div class="glass-panel w-full max-w-md p-8 rounded-3xl border border-brand/30 shadow-[0_0_50px_rgba(0,230,118,0.15)] relative">
     <div class="text-center mb-8">
       <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-brand/10 border border-brand/40 flex items-center justify-center text-brand text-3xl shadow-neon">
@@ -376,9 +381,14 @@
       <div class="mb-5">
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm font-medium text-gray-300">Nội dung sản phẩm (kèm link)</label>
-          <button onclick="pasteFromClipboard('aiContent')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
-            <i class="fas fa-paste"></i> Dán
-          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="pasteFromClipboard('aiContent')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
+              <i class="fas fa-paste"></i> Dán
+            </button>
+            <button onclick="document.getElementById('aiContent').value=''; document.getElementById('aiContent').focus();" title="Xoá nội dung" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 hover:bg-slate-700 transition-colors text-gray-400 hover:text-red-400">
+              <i class="fas fa-eraser"></i>
+            </button>
+          </div>
         </div>
         <textarea id="aiContent" rows="4" placeholder="Nhập nội dung mô tả sản phẩm + link gốc..." 
                   class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner"></textarea>
@@ -689,11 +699,14 @@
   let isAdmin = false;
 
   function showMainApp() {
+    document.getElementById('authCheckingScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('mainApp').classList.remove('hidden');
   }
   function showLoginScreen() {
+    document.getElementById('authCheckingScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('loginScreen').classList.add('flex');
     document.getElementById('mainApp').classList.add('hidden');
     // Điền sẵn email đã lưu từ lần đăng nhập trước (nếu có) để đỡ phải gõ lại
     try {
@@ -734,9 +747,10 @@
         showMainApp();
         applyRoleUI(user);
         // Chỉ đọc/ghi dữ liệu Firestore sau khi xác thực thành công (đúng với rule request.auth != null)
+        // API key Gemini cần tải cho MỌI tài khoản (kể cả user thường) vì họ không có ô để tự nhập
+        loadGeminiSettingsFromFirebase();
         if (isAdmin) {
           listenUsers();
-          loadGeminiSettingsFromFirebase();
         }
       } else {
         showLoginScreen();

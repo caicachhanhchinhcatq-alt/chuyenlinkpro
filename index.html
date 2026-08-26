@@ -695,6 +695,14 @@
   function showLoginScreen() {
     document.getElementById('loginScreen').classList.remove('hidden');
     document.getElementById('mainApp').classList.add('hidden');
+    // Điền sẵn email đã lưu từ lần đăng nhập trước (nếu có) để đỡ phải gõ lại
+    try {
+      const savedEmail = localStorage.getItem('lastLoginEmail');
+      if (savedEmail) {
+        document.getElementById('loginUsername').value = savedEmail;
+        document.getElementById('loginPassword').focus();
+      }
+    } catch (e) { /* localStorage có thể bị chặn, bỏ qua */ }
   }
 
   // Bật/tắt các phần chỉ dành cho Admin dựa trên email đăng nhập.
@@ -766,6 +774,11 @@
       .then(() => fbApp.auth().signInWithEmailAndPassword(email, pass))
       .then(() => {
         showToast("Đăng nhập Admin thành công!");
+        // Lưu lại email để lần sau (khi phiên hết hạn) tự điền sẵn, đỡ phải gõ lại
+        try {
+          if (remember) localStorage.setItem('lastLoginEmail', email);
+          else localStorage.removeItem('lastLoginEmail');
+        } catch (e) { /* localStorage có thể bị chặn, bỏ qua */ }
         // Không xoá ngay giá trị 2 ô input ở đây — để trống chúng ngay sau khi submit
         // sẽ khiến trình duyệt (Chrome/Safari/Edge...) không nhận diện được để hiện
         // popup "Lưu mật khẩu?". Chờ màn hình chính hiện ra rồi mới dọn form.

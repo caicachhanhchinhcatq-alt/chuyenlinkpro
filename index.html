@@ -1343,7 +1343,7 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
         // Nếu đã có app trước đó (đổi config), xoá app cũ trước khi tạo mới
         fbApp.delete().catch(() => {});
       }
-      fbApp = firebase.initializeApp(config, 'affProApp_' + Date.now());
+      fbApp = firebase.initializeApp(config, 'affProApp');
       fbDb = fbApp.firestore();
       setFbStatus(true);
       clearFbErr();

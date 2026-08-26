@@ -166,8 +166,13 @@
   <span id="toastMsg" class="font-medium">Thành công!</span>
 </div>
 
+<!-- Màn hình chờ khi app kiểm tra phiên đăng nhập cũ, tránh nháy màn hình đăng nhập -->
+<div id="authCheckingScreen" class="fixed inset-0 z-[600] flex items-center justify-center bg-black">
+  <i class="fas fa-spinner fa-spin text-brand text-4xl"></i>
+</div>
+
 <!-- ==================== MÀN HÌNH ĐĂNG NHẬP ADMIN ==================== -->
-<div id="loginScreen" class="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+<div id="loginScreen" class="fixed inset-0 z-[500] hidden items-center justify-center p-4 bg-black/90 backdrop-blur-md">
   <div class="glass-panel w-full max-w-md p-8 rounded-3xl border border-brand/30 shadow-[0_0_50px_rgba(0,230,118,0.15)] relative">
     <div class="text-center mb-8">
       <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-brand/10 border border-brand/40 flex items-center justify-center text-brand text-3xl shadow-neon">
@@ -689,11 +694,14 @@
   let isAdmin = false;
 
   function showMainApp() {
+    document.getElementById('authCheckingScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('mainApp').classList.remove('hidden');
   }
   function showLoginScreen() {
+    document.getElementById('authCheckingScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('loginScreen').classList.add('flex');
     document.getElementById('mainApp').classList.add('hidden');
     // Điền sẵn email đã lưu từ lần đăng nhập trước (nếu có) để đỡ phải gõ lại
     try {

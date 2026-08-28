@@ -372,6 +372,19 @@
   </div>
 
   <div id="tab-caption" class="block space-y-6 animate-fade-in">
+    <!-- Thông báo hoạt động chuyển link gần đây + tổng lượt sử dụng lũy kế -->
+    <div id="linkActivityNotice" class="glass-panel px-4 py-3 rounded-xl text-xs flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span class="flex items-center gap-1.5 text-brand font-bold uppercase tracking-wide shrink-0">
+        <i class="fas fa-bolt"></i> Hoạt động
+      </span>
+      <div id="linkActivityRecent" class="flex flex-wrap items-center gap-1.5 text-gray-300">
+        <span class="text-gray-500">Đang tải hoạt động gần đây...</span>
+      </div>
+      <span class="flex items-center gap-1.5 ml-auto text-white font-semibold shrink-0 bg-brand/10 border border-brand/30 px-2.5 py-1 rounded-lg">
+        <i class="fas fa-chart-line text-brand"></i> Số lượt sử dụng phần mềm: <span id="linkActivityTotal">0</span>
+      </span>
+    </div>
+
     <div class="glass-panel p-5 md:p-6 rounded-2xl">
       <h2 class="text-lg font-bold mb-1 text-white flex items-center gap-2">
         <i class="fas fa-robot text-brand"></i> Tạo caption tiếp thị liên kết
@@ -749,6 +762,7 @@
         // Chỉ đọc/ghi dữ liệu Firestore sau khi xác thực thành công (đúng với rule request.auth != null)
         // API key Gemini cần tải cho MỌI tài khoản (kể cả user thường) vì họ không có ô để tự nhập
         loadGeminiSettingsFromFirebase();
+        listenLinkActivity();
         if (isAdmin) {
           listenUsers();
         }
@@ -757,6 +771,8 @@
         applyRoleUI(null);
         // Huỷ lắng nghe realtime khi đăng xuất để tránh gọi Firestore lúc chưa đăng nhập
         if (usersUnsubscribe) { usersUnsubscribe(); usersUnsubscribe = null; }
+        if (linkActivityUnsubscribe) { linkActivityUnsubscribe(); linkActivityUnsubscribe = null; }
+        if (linkUsageStatsUnsubscribe) { linkUsageStatsUnsubscribe(); linkUsageStatsUnsubscribe = null; }
       }
     });
   }
@@ -1096,8 +1112,70 @@
       document.getElementById('replaceSuccessCount').textContent = `${replaceCount}/${globalExtractedLinks.length}`;
       document.getElementById('replaceSuccessMsg').classList.remove('hidden');
 
+      if (replaceCount > 0) logLinkActivity(replaceCount);
+
       showToast(`Perfect! Đã thay thế xong ${replaceCount} link.`);
     });
+  }
+
+  // Ghi lại lịch sử "vừa chuyển link" (tài khoản nào, bao nhiêu link) + cộng dồn tổng lượt sử dụng.
+  function logLinkActivity(replaceCount) {
+    if (!fbDb) return;
+    const user = fbApp && fbApp.auth().currentUser;
+    const email = user ? user.email : 'Ẩn danh';
+    fbDb.collection('linkActivity').add({
+      email,
+      count: replaceCount,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(e => console.error('Không ghi được lịch sử chuyển link:', e));
+    fbDb.collection('stats').doc('linkUsage').set({
+      total: firebase.firestore.FieldValue.increment(1)
+    }, { merge: true }).catch(e => console.error('Không cập nhật được lượt sử dụng:', e));
+  }
+
+  // Định dạng thời gian tương đối kiểu "5 phút trước" từ Firestore Timestamp.
+  function timeAgo(timestamp) {
+    if (!timestamp || !timestamp.toDate) return '';
+    const seconds = Math.floor((Date.now() - timestamp.toDate().getTime()) / 1000);
+    if (seconds < 60) return 'vừa xong';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} phút trước`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} giờ trước`;
+    const days = Math.floor(hours / 24);
+    return `${days} ngày trước`;
+  }
+
+  // Lắng nghe realtime: 5 hoạt động chuyển link gần nhất + tổng lượt sử dụng lũy kế.
+  function listenLinkActivity() {
+    if (!fbDb) return;
+    linkActivityUnsubscribe = fbDb.collection('linkActivity').orderBy('createdAt', 'desc').limit(5)
+      .onSnapshot((snapshot) => {
+        const recentEl = document.getElementById('linkActivityRecent');
+        if (!recentEl) return;
+        if (snapshot.empty) {
+          recentEl.innerHTML = '<span class="text-gray-500">Chưa có hoạt động nào</span>';
+          return;
+        }
+        const items = [];
+        snapshot.forEach((doc) => {
+          const d = doc.data();
+          const emailSafe = String(d.email || 'Ẩn danh').replace(/</g, '&lt;');
+          items.push(`<span class="inline-flex items-center gap-1 bg-slate-800/60 border border-slate-600/50 px-2 py-1 rounded-md">
+            <i class="fas fa-user-circle text-brand/80"></i> ${emailSafe}
+            <span class="text-gray-500">·</span> ${d.count} link
+            <span class="text-gray-500">·</span> ${timeAgo(d.createdAt)}
+          </span>`);
+        });
+        recentEl.innerHTML = items.join('');
+      }, (e) => console.error('Lỗi tải hoạt động chuyển link:', e));
+
+    linkUsageStatsUnsubscribe = fbDb.collection('stats').doc('linkUsage').onSnapshot((doc) => {
+      const totalEl = document.getElementById('linkActivityTotal');
+      if (!totalEl) return;
+      const total = doc.exists ? (doc.data().total || 0) : 0;
+      totalEl.textContent = total.toLocaleString('vi-VN');
+    }, (e) => console.error('Lỗi tải tổng lượt sử dụng:', e));
   }
 
   // --- STREAMING_CHUNK:Logic Cốt lõi - Gọi AI API Gemini ---
@@ -1339,6 +1417,8 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
   let fbApp = null;
   let fbDb = null;
   let usersUnsubscribe = null;
+  let linkActivityUnsubscribe = null;
+  let linkUsageStatsUnsubscribe = null;
 
   function showFbGuideModal() { document.getElementById('fbGuideModal').classList.remove('hidden'); }
   function closeFbGuideModal() { document.getElementById('fbGuideModal').classList.add('hidden'); }

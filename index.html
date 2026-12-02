@@ -341,8 +341,10 @@
   <!-- Header Logo thu gọn -->
   <div class="glass-panel flex flex-col items-center justify-center mb-6 p-5 rounded-2xl relative">
 
+    <!-- Hàng nút trên cùng (nằm trong luồng bình thường, không đè lên tên phần mềm) -->
+    <div class="w-full flex items-center justify-between gap-2 mb-3">
     <!-- Nút Đăng xuất & Đổi mật khẩu (dùng chung cho mọi người dùng, không chỉ Admin) -->
-    <div class="absolute top-4 left-4 flex items-center gap-2">
+    <div class="flex items-center gap-2">
       <button onclick="showChangePasswordModal()" title="Đổi mật khẩu của tôi" class="text-xs bg-slate-800/70 border border-slate-500/40 text-gray-300 hover:bg-slate-700 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5">
         <i class="fas fa-key"></i> <span class="hidden sm:inline">Đổi MK</span>
       </button>
@@ -352,9 +354,10 @@
     </div>
 
     <!-- Nút Cài đặt iOS App nhanh trên Header -->
-    <button onclick="showIosModal()" class="absolute top-4 right-4 text-xs bg-brand/10 border border-brand/40 text-brand hover:bg-brand hover:text-black font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
+    <button onclick="showIosModal()" class="text-xs bg-brand/10 border border-brand/40 text-brand hover:bg-brand hover:text-black font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-neon">
       <i class="fab fa-apple"></i> <span class="hidden sm:inline">Thêm ra</span> Màn hình
     </button>
+    </div>
 
     <div class="flex items-center gap-3 mb-2">
       <i class="fas fa-link text-brand text-3xl drop-shadow-[0_0_8px_rgba(0,230,118,0.8)]"></i>
@@ -389,11 +392,11 @@
       <h2 class="text-lg font-bold mb-1 text-white flex items-center gap-2">
         <i class="fas fa-robot text-brand"></i> Tạo caption tiếp thị liên kết
       </h2>
-      <p class="text-sm text-textMuted mb-6">Nhập nội dung sản phẩm và link, AI sẽ tạo caption hợp xu hướng kèm hashtag.</p>
+      <p class="text-sm text-textMuted mb-6">Nhập nội dung sản phẩm (có thể kèm một hoặc nhiều link bất kỳ), AI sẽ tạo caption hợp xu hướng kèm hashtag.</p>
 
       <div class="mb-5">
         <div class="flex items-center justify-between mb-2">
-          <label class="block text-sm font-medium text-gray-300">Nội dung sản phẩm (kèm link)</label>
+          <label class="block text-sm font-medium text-gray-300">Nội dung sản phẩm (link nếu có)</label>
           <div class="flex items-center gap-2">
             <button onclick="pasteFromClipboard('aiContent')" class="text-xs bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 hover:bg-slate-700 transition-colors text-white">
               <i class="fas fa-paste"></i> Dán
@@ -403,7 +406,7 @@
             </button>
           </div>
         </div>
-        <textarea id="aiContent" rows="4" placeholder="Nhập nội dung mô tả sản phẩm + link gốc..." 
+        <textarea id="aiContent" rows="4" placeholder="Nhập mô tả sản phẩm. Dán kèm link (Shopee hay link bất kỳ) nếu có..." 
                   class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner"></textarea>
       </div>
 
@@ -483,6 +486,10 @@
         </div>
         <textarea id="newLinks" rows="5" placeholder="Dán danh sách link aff mới vào đây (Mỗi link 1 dòng)..." 
                   class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm flex-1 mb-4 shadow-inner relative z-10"></textarea>
+        <label class="flex items-center gap-2 text-xs text-gray-300 mb-3 cursor-pointer select-none relative z-10">
+          <input type="checkbox" id="autoAiAfterReplace" checked class="w-4 h-4 text-brand bg-slate-900 border-gray-600 rounded">
+          <span><i class="fas fa-robot text-brand"></i> Thay xong tự động nhờ AI viết caption</span>
+        </label>
         <div class="flex gap-3 mt-auto relative z-10">
           <button onclick="replaceLinks()" class="flex-1 py-2.5 bg-brand text-black font-bold rounded-xl hover:bg-brandHover hover:shadow-neon transition-all text-sm">
             <i class="fas fa-sync-alt mr-1"></i> Chạy Thay Thế
@@ -549,6 +556,15 @@
         <p class="text-xs text-gray-400 mt-2">Lấy API key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" class="text-brand hover:underline">aistudio.google.com</a></p>
       </div>
 
+      <div class="mb-5">
+        <label class="block text-sm font-medium text-gray-300 mb-2">Chế độ chọn model</label>
+        <select id="modelMode" class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner appearance-none">
+          <option value="free">Tự động - ưu tiên miễn phí / rẻ nhất (khuyên dùng)</option>
+          <option value="quality">Tự động - ưu tiên chất lượng cao (Pro)</option>
+        </select>
+        <p class="text-xs text-gray-400 mt-2">App tự hỏi Google danh sách model của key này, xếp theo chế độ đã chọn. Model nào lỗi / hết hạn mức sẽ tự nhảy sang model kế tiếp. Google không công khai giá qua API nên việc xếp hạng dựa vào loại model (Flash-Lite &lt; Flash &lt; Pro).</p>
+      </div>
+
       <div class="mb-1">
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm font-medium text-gray-300">Model ID (tùy chọn)</label>
@@ -562,7 +578,7 @@
             </button>
           </div>
         </div>
-        <input id="modelId" type="text" placeholder="Để trống = tự động chọn model mới nhất. Ví dụ: gemini-3.6-flash"
+        <input id="modelId" type="text" placeholder="Để trống = tự động chọn theo chế độ ở trên. Ví dụ: gemini-3.6-flash"
                class="w-full p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-sm transition-all shadow-inner" />
         <p class="text-xs text-gray-400 mt-2">
           Khi Google đổi tên model, chỉ cần dán tên model mới vào đây — không cần sửa code. App tự lưu lại cho lần sau.<br>
@@ -1115,6 +1131,13 @@
       if (replaceCount > 0) logLinkActivity(replaceCount);
 
       showToast(`Perfect! Đã thay thế xong ${replaceCount} link.`);
+
+      // Tự chuyển sang tab AI và chạy luôn, đỡ phải copy sang rồi bấm thêm 1 bước.
+      if (replaceCount > 0 && document.getElementById('autoAiAfterReplace').checked) {
+        document.getElementById('aiContent').value = resultText;
+        switchTab('tab-caption');
+        generateCaptions();
+      }
     });
   }
 
@@ -1233,6 +1256,20 @@
     try { localStorage.setItem('gemini_model_id', modelIdInput.value.trim()); } catch (e) {}
   });
 
+  // Chế độ chọn model + tuỳ chọn tự chạy AI sau khi thay link: nhớ trên thiết bị này.
+  const modelModeSelect = document.getElementById('modelMode');
+  try {
+    const m = localStorage.getItem('gemini_model_mode');
+    if (m) modelModeSelect.value = m;
+    if (localStorage.getItem('auto_ai_after_replace') === '0') document.getElementById('autoAiAfterReplace').checked = false;
+  } catch (e) {}
+  modelModeSelect.addEventListener('change', () => {
+    try { localStorage.setItem('gemini_model_mode', modelModeSelect.value); } catch (e) {}
+  });
+  document.getElementById('autoAiAfterReplace').addEventListener('change', (ev) => {
+    try { localStorage.setItem('auto_ai_after_replace', ev.target.checked ? '1' : '0'); } catch (e) {}
+  });
+
   // Chuyển tên hiển thị kiểu "Gemini 3.6 Flash" -> ID chuẩn "gemini-3.6-flash".
   // Bỏ chữ "Gemini" thừa đầu chuỗi, viết thường toàn bộ, khoảng trắng -> gạch ngang.
   function normalizeModelName(raw) {
@@ -1256,6 +1293,7 @@
   // Danh sách model ưu tiên thử theo thứ tự. Alias "-latest" đứng đầu vì Google
   // tự trỏ nó sang bản mới nhất còn hỗ trợ, ít bị lỗi "not found" nhất.
   const GEMINI_MODEL_CANDIDATES = [
+    'gemini-flash-lite-latest',
     'gemini-3.6-flash',
     'gemini-flash-latest',
     'gemini-2.5-flash',
@@ -1279,14 +1317,15 @@
 
   // Thử 1 model, nếu bị lỗi tạm thời (quá tải) thì tự retry vài lần có chờ tăng dần
   // trước khi coi model này là "không dùng được lúc này" và nhường cho model khác.
-  async function tryGenerateContentWithRetry(apiKey, model, prompt, maxRetries = 2) {
+  async function tryGenerateContentWithRetry(apiKey, model, prompt, maxRetries = 1) {
     let lastErr;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         return await tryGenerateContent(apiKey, model, prompt);
       } catch (e) {
         lastErr = e;
-        if (!isRetryableError(e) || attempt === maxRetries) throw e;
+        // 429 = model này hết hạn mức: đổi model nhanh hơn là chờ.
+        if (e.status === 429 || !isRetryableError(e) || attempt === maxRetries) throw e;
         const waitMs = 800 * (attempt + 1); // 0.8s, 1.6s...
         console.warn(`Model ${model} đang quá tải, thử lại sau ${waitMs}ms...`, e.message);
         await sleep(waitMs);
@@ -1295,100 +1334,131 @@
     throw lastErr;
   }
 
-  async function tryGenerateContent(apiKey, model, prompt) {
+  // Tắt "suy nghĩ" của model Flash (nhanh hơn nhiều) và ép trả JSON thuần.
+  function buildGenConfig(model) {
+    const cfg = { temperature: 0.9, responseMimeType: 'application/json' };
+    if (/flash/.test(model) && /2\.5|3|latest/.test(model)) cfg.thinkingConfig = { thinkingBudget: 0 };
+    return cfg;
+  }
+
+  async function tryGenerateContent(apiKey, model, prompt, lean = true) {
+    const body = { contents: [{ parts: [{ text: prompt }] }] };
+    if (lean) body.generationConfig = buildGenConfig(model);
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        body: JSON.stringify(body)
       }
     );
     const data = await response.json();
     if (data.error) {
+      const status = data.error.code || response.status;
+      // Model không hỗ trợ cấu hình nhanh -> thử lại 1 lần với cấu hình mặc định.
+      if (lean && status === 400 && !/api key/i.test(data.error.message || '')) {
+        return tryGenerateContent(apiKey, model, prompt, false);
+      }
       const err = new Error(data.error.message || 'Lỗi API');
-      err.status = data.error.code || response.status;
+      err.status = status;
       throw err;
     }
     return data;
   }
 
-  // Hỏi thẳng Google model nào đang khả dụng cho API key này, ưu tiên các model
-  // có "flash" trong tên (nhanh/rẻ), fallback cuối cùng khi mọi model cứng đều fail.
-  async function fetchAvailableModel(apiKey) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
-    );
+  // Hỏi Google danh sách model dùng được với key này (cache 6 giờ trong trình duyệt).
+  async function fetchModelNames(apiKey) {
+    const tag = apiKey.slice(-6);
+    try {
+      const c = JSON.parse(localStorage.getItem('gemini_models_cache') || 'null');
+      if (c && c.tag === tag && Date.now() - c.t < 6 * 3600 * 1000 && c.names.length) return c.names;
+    } catch (e) {}
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${apiKey}`);
     const data = await res.json();
     if (data.error) throw new Error(data.error.message || 'Không lấy được danh sách model');
-    const models = (data.models || [])
+    const names = (data.models || [])
       .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
       .map(m => m.name.replace('models/', ''));
-    if (!models.length) throw new Error('Không tìm thấy model nào hỗ trợ generateContent.');
-    return models.find(m => m.includes('flash')) || models[0];
+    try { localStorage.setItem('gemini_models_cache', JSON.stringify({ tag, t: Date.now(), names })); } catch (e) {}
+    return names;
   }
 
-  async function callGeminiWithFallback(apiKey, prompt, customModel) {
-    const candidates = customModel
-      ? [customModel, ...GEMINI_MODEL_CANDIDATES.filter(m => m !== customModel)]
-      : GEMINI_MODEL_CANDIDATES;
+  // Xếp hạng: chế độ "free" = Flash-Lite -> Flash -> khác -> Pro; "quality" = Pro -> Flash -> Flash-Lite.
+  // Trong cùng nhóm: bản ổn định trước bản preview/exp, rồi bản mới hơn trước.
+  function rankGeminiModels(names, mode) {
+    const skip = /embedding|imagen|image|tts|audio|live|veo|aqa|robotics|computer-use|learnlm|gemma|vision|deep-research/i;
+    const order = mode === 'quality'
+      ? { pro: 0, flash: 1, lite: 2, other: 3 }
+      : { lite: 0, flash: 1, other: 2, pro: 3 };
+    const tier = n => order[/flash-lite/.test(n) ? 'lite' : /flash/.test(n) ? 'flash' : /pro/.test(n) ? 'pro' : 'other'];
+    const stable = n => /preview|exp/.test(n) ? 0 : 1;
+    const ver = n => /latest/.test(n) ? 999 : (parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1]) || 0);
+    return names
+      .filter(n => /^gemini-/.test(n) && !skip.test(n))
+      .sort((a, b) => tier(a) - tier(b) || stable(b) - stable(a) || ver(b) - ver(a));
+  }
+
+  async function callGeminiWithFallback(apiKey, prompt, customModel, mode) {
+    let ranked = [];
+    try { ranked = rankGeminiModels(await fetchModelNames(apiKey), mode); } catch (e) { /* dùng danh sách tĩnh */ }
+    if (!ranked.length) {
+      ranked = mode === 'quality'
+        ? ['gemini-pro-latest', ...GEMINI_MODEL_CANDIDATES.filter(m => m !== 'gemini-pro-latest')]
+        : GEMINI_MODEL_CANDIDATES.slice();
+    }
+    const candidates = [...(customModel ? [customModel] : []), ...ranked.filter(m => m !== customModel)].slice(0, 7);
+
     let lastErr;
     for (const model of candidates) {
       try {
-        return await tryGenerateContentWithRetry(apiKey, model, prompt);
+        const data = await tryGenerateContentWithRetry(apiKey, model, prompt);
+        console.info('Đã dùng model:', model);
+        return data;
       } catch (e) {
         lastErr = e;
-        // Model chết hẳn (404) hoặc quá tải liên tục sau khi đã retry -> thử model tiếp theo.
-        // Lỗi khác (key sai, nội dung bị chặn, quota ngày đã hết...) -> dừng luôn, báo lỗi thật.
-        const shouldFallThrough = isModelDeadError(e) || isRetryableError(e);
-        if (!shouldFallThrough) throw e;
+        // Model chết (404) / quá tải / hết hạn mức (429) -> nhảy sang model kế tiếp.
+        // Lỗi khác (key sai, nội dung bị chặn...) -> dừng luôn, báo lỗi thật.
+        if (!(isModelDeadError(e) || isRetryableError(e))) throw e;
         console.warn(`Model ${model} không dùng được, thử model tiếp theo...`, e.message);
       }
     }
-    // Toàn bộ model trong danh sách cứng đều fail -> hỏi Google model nào còn sống.
-    try {
-      const discoveredModel = await fetchAvailableModel(apiKey);
-      console.warn(`Dùng model tự phát hiện: ${discoveredModel}`);
-      return await tryGenerateContentWithRetry(apiKey, discoveredModel, prompt);
-    } catch (e2) {
-      throw lastErr || e2;
-    }
+    try { localStorage.removeItem('gemini_models_cache'); } catch (e) {}
+    throw lastErr;
   }
 
-  genBtn.addEventListener('click', async () => {
+  async function generateCaptions() {
+    if (genBtn.disabled) return;
     clearError();
     const apiKey = document.getElementById('apiKey').value.trim();
     const contentRaw = document.getElementById('aiContent').value.trim();
     const platform = document.getElementById('platform').value;
 
-    const urlMatch = contentRaw.match(/https?:\/\/\S+/);
-    const link = urlMatch ? urlMatch[0] : '';
-    const content = contentRaw.replace(link, '').trim();
+    // Link là tùy chọn: có thể không có, có 1 hoặc nhiều link, thuộc bất kỳ trang nào.
+    const links = [...new Set((contentRaw.match(/https?:\/\/[^\s]+/g) || []).map(u => u.replace(/[),.;!?]+$/, '')))];
+    const content = links.reduce((s, u) => s.replace(u, ''), contentRaw).replace(/\s{2,}/g, ' ').trim();
 
     if (!apiKey) { showError('Vui lòng nhập Gemini API Key để AI hoạt động.'); return; }
     if (!content) { showError('Hãy nhập mô tả sản phẩm.'); return; }
-    if (!link) { showError('Không tìm thấy link trong nội dung. Vui lòng dán kèm link.'); return; }
 
     genBtn.disabled = true;
     genBtn.innerHTML = '<i class="fas fa-spinner fa-spin text-lg"></i> AI đang sáng tạo...';
     resultsEl.innerHTML = '';
 
-    const prompt = `Bạn là chuyên gia viết caption tiếp thị liên kết cho mạng xã hội ${platform} tại Việt Nam.
-Sản phẩm: ${content}
-Link gốc (phải giữ nguyên, chèn rõ ràng trong caption): ${link}
+    const linkRule = links.length
+      ? `Link (giữ nguyên từng ký tự, phải có đủ trong MỖI caption): ${links.join(' | ')}\nTự sáng tạo cách đặt link: mỗi caption đặt ở vị trí khác nhau (sau câu mở đầu, giữa bài hoặc cuối bài) kèm một câu kêu gọi phù hợp với loại link.`
+      : 'Không có link: tuyệt đối không bịa URL; kết caption bằng lời kêu gọi phù hợp (ví dụ xem link ở bình luận, bio hoặc nhắn tin).';
 
-Viết 3 caption khác phong cách nhau (ví dụ: hài hước/gần gũi, chuyên nghiệp/tin cậy, kể chuyện/cảm xúc cá nhân), mỗi caption:
-- Bắt trend, ngôn ngữ tự nhiên như người Việt hay dùng trên mạng xã hội
-- Nêu rõ công dụng/lợi ích sản phẩm
-- Link gốc phải nằm LIỀN MẠCH trong nội dung caption
-- Kèm 5-8 hashtag liên quan cuối caption, sau link
+    const prompt = `Bạn là chuyên gia viết caption tiếp thị liên kết cho ${platform} tại Việt Nam.
+Nội dung/sản phẩm: ${content}
+${linkRule}
 
-QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên trong giá trị "caption", nếu cần xuống dòng thì dùng ký tự escape \\n, TUYỆT ĐỐI không dùng xuống dòng thật. Ví dụ format:
-[{"style":"Hài hước - gần gũi","caption":"Dòng 1\\nDòng 2 #hashtag"},{"style":"Chuyên nghiệp - tin cậy","caption":"..."},{"style":"Kể chuyện - cảm xúc","caption":"..."}]`;
+Viết 3 caption khác phong cách (hài hước - gần gũi, chuyên nghiệp - tin cậy, kể chuyện - cảm xúc), mỗi caption 40-70 từ, ngôn ngữ tự nhiên bắt trend, nêu rõ lợi ích, kết bằng 5-8 hashtag.
+
+Trả về CHỈ JSON một dòng, xuống dòng trong caption dùng \\n: [{"style":"Hài hước - gần gũi","caption":"..."},{"style":"Chuyên nghiệp - tin cậy","caption":"..."},{"style":"Kể chuyện - cảm xúc","caption":"..."}]`;
 
     try {
       const customModel = modelIdInput.value.trim();
-      const data = await callGeminiWithFallback(apiKey, prompt, customModel);
+      const data = await callGeminiWithFallback(apiKey, prompt, customModel, modelModeSelect.value);
       const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
       let clean = text.replace(/```json|```/g, '').trim();
       let items;
@@ -1402,7 +1472,7 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
       showToast("Tạo caption thành công!");
     } catch (e) {
       const friendly = isRetryableError(e)
-        ? 'Toàn bộ model Gemini đang quá tải, vui lòng thử lại sau ít phút.'
+        ? 'Các model Gemini đều đang quá tải hoặc đã hết hạn mức miễn phí, vui lòng thử lại sau ít phút.'
         : e.message;
       showError('Có lỗi khi tạo caption: ' + friendly);
       console.error(e);
@@ -1410,7 +1480,8 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
       genBtn.disabled = false;
       genBtn.innerHTML = '<i class="fas fa-magic"></i> Bắt đầu Tạo Caption';
     }
-  });
+  }
+  genBtn.addEventListener('click', generateCaptions);
 
   // ==================== FIREBASE: KẾT NỐI & QUẢN LÝ NGƯỜI DÙNG ====================
   // FIREBASE_CONFIG được khai báo trong file riêng "firebase-config.js" (đã nạp ở thẻ <head>)
@@ -1489,6 +1560,7 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
       await fbDb.collection('settings').doc('gemini').set({
         apiKey: apiKeyVal,
         modelId: modelIdVal,
+        modelMode: document.getElementById('modelMode').value,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
 
@@ -1519,6 +1591,7 @@ QUAN TRỌNG về format: trả về CHỈ MỘT DÒNG JSON thuần túy. Bên t
         const data = doc.data();
         if (data.apiKey) document.getElementById('apiKey').value = data.apiKey;
         if (data.modelId) document.getElementById('modelId').value = data.modelId;
+        if (data.modelMode) document.getElementById('modelMode').value = data.modelMode;
       }
     } catch (e) {
       console.error('Không tải được cài đặt AI từ Firebase:', e);
